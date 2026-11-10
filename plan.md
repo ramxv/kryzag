@@ -118,12 +118,12 @@
 
 ## Phase P02 — Time-block configuration domain
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P02.json`)
 - **Objective:** Model a time-block configuration as pure Rust with its validation rules.
 - **Depends on:** P01
 - **Source requirements:** `docs/domain.md` §1 (time block components; focus > break); `docs/architecture.md` §Domain Concepts, §Testing Strategy.
 - **Tasks:**
-  - [ ] **P02-T01 — `TimeBlockConfig` value type and validation**
+  - [x] **P02-T01 — `TimeBlockConfig` value type and validation**
     - Scope/deliverable:
       - Create `modules/presets/domain.rs` with `TimeBlockConfig { name, focus_seconds, break_seconds }`.
       - Add a validating constructor that returns `AppError::Validation` when:
@@ -140,7 +140,7 @@
       - `rejects_zero_break`
       - `rejects_blank_name`
       - `trims_name_whitespace`
-  - [ ] **P02-T02 — Configuration source**
+  - [x] **P02-T02 — Configuration source**
     - Scope/deliverable: add a `ConfigSource { Suggested, User }` enum to the domain type (`docs/architecture.md` §Persistence, `source`).
     - Depends on: P02-T01
     - Acceptance criteria: the source round-trips through serde as lowercase strings.

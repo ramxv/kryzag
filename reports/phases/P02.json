@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P02",
+  "phase_title": "Time-block configuration domain",
+  "status": "completed",
+  "completed_at": "2026-11-10T02:11:43-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "11c3878",
+  "summary": "Added the pure-Rust TimeBlockConfig value type in modules/presets/domain.rs. Its validating constructor rejects blank names, zero durations, and focus not strictly greater than break, each with a distinct AppError::Validation code. Also added the ConfigSource enum (suggested/user), serialized as lowercase. Changes are uncommitted on top of 11c3878.",
+  "tasks": [
+    {
+      "task_id": "P02-T01",
+      "title": "`TimeBlockConfig` value type and validation",
+      "status": "completed",
+      "acceptance_evidence": [
+        "TimeBlockConfig::new(\"Math Study\", 3000, 600, User) returns Ok with the given fields (accepts_focus_greater_than_break); the minimal pair 2/1 is accepted (accepts_smallest_valid_pair).",
+        "Invalid inputs return AppError::Validation with these codes: config.blank_name (empty or whitespace-only name), config.zero_focus, config.zero_break, and config.focus_not_greater_than_break (shared by focus == break and focus < break because both break the same rule). invalid_cases_have_distinct_codes asserts the four categories are distinct.",
+        "Fields are private and the constructor is the only way to build the type, so no TimeBlockConfig can be created without validation."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/presets/domain.rs",
+        "src-tauri/src/modules/presets/mod.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "test result: ok. 11 passed; 0 failed; 0 ignored; 3 filtered out. T01 tests: accepts_focus_greater_than_break, accepts_smallest_valid_pair, rejects_focus_equal_to_break, rejects_focus_less_than_break, rejects_zero_focus, rejects_zero_break, rejects_blank_name, trims_name_whitespace, invalid_cases_have_distinct_codes — all ok. The 11 also include the 2 P02-T02 tests."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P02-T02",
+      "title": "Configuration source",
+      "status": "completed",
+      "acceptance_evidence": [
+        "ConfigSource { Suggested, User } derives serde with rename_all = \"lowercase\" and is a field of TimeBlockConfig, exposed through source().",
+        "Round-trip test: Suggested serializes to \"suggested\" and User to \"user\", and both deserialize back. Unknown or wrongly cased values (\"custom\", \"User\", \"SUGGESTED\", \"\") fail to deserialize."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/presets/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 11,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same run as P02-T01 (the 11 passes include both tasks). config_source_serializes_lowercase ... ok; config_source_rejects_unknown_value ... ok."
+        }
+      ],
+      "test_alternative_reason": null
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 14,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 14 passed (3 shared::error and 11 presets::domain); bin and doc-tests: 0 tests."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded; there are no frontend changes in this phase."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [],
+  "remaining_risks": [
+    "cargo build/test now reports 5 dead_code warnings, for ConfigSource, TimeBlockConfig and AppError. The P01 report expected P02 to clear the AppError warnings; it does not, because nothing in the running app uses these types until P04/P07.",
+    "A zero break duration is rejected per plan.md P02-T01. docs/domain.md implies a break block exists but does not state a minimum length, and breaks can be skipped at runtime.",
+    "The constructor caps neither the name length nor the maximum durations; the docs specify no limits."
+  ]
+}
