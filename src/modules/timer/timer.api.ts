@@ -1,6 +1,10 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { invokeCommand } from "../../shared/utils/invoke";
-import type { StartTimerRequest, TimerSnapshot } from "./timer.types";
+import type {
+  PendingSession,
+  StartTimerRequest,
+  TimerSnapshot,
+} from "./timer.types";
 
 const TIMER_STATE_EVENT = "timer://state";
 
@@ -42,6 +46,21 @@ export function continueSession(): Promise<TimerSnapshot> {
 
 export function endSession(): Promise<TimerSnapshot> {
   return invokeCommand<TimerSnapshot>("timer_end");
+}
+
+/** The interrupted session waiting to be resumed, if any. */
+export function getPendingSession(): Promise<PendingSession | null> {
+  return invokeCommand<PendingSession | null>("active_session_pending");
+}
+
+/** Restores the interrupted session, paused. */
+export function resumePendingSession(): Promise<TimerSnapshot> {
+  return invokeCommand<TimerSnapshot>("active_session_resume");
+}
+
+/** Forgets the interrupted session so a new one can start. */
+export function discardPendingSession(): Promise<void> {
+  return invokeCommand<void>("active_session_discard");
 }
 
 export function onTimerState(

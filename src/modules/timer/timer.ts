@@ -6,9 +6,12 @@ import { discardSession, saveSession } from "../sessions/session.api";
 import {
   continueSession,
   endSession,
+  discardPendingSession,
+  getPendingSession,
   getTimerState,
   onTimerState,
   pauseTimer,
+  resumePendingSession,
   resetTimer,
   resumeTimer,
   skipBreak,
@@ -20,7 +23,11 @@ import {
   bindSetup,
   type SetupController,
 } from "./timer-setup";
-import type { StartTimerRequest, TimerSnapshot } from "./timer.types";
+import type {
+  PendingSession,
+  StartTimerRequest,
+  TimerSnapshot,
+} from "./timer.types";
 
 type Action =
   | "pause"
@@ -48,6 +55,14 @@ const RENDER_INTERVAL_MS = 200;
 
 const TEMPLATE = `
   <section class="timer">
+    <div class="resume" data-ref="resume" hidden>
+      <p class="resume-title">Continue your last session?</p>
+      <p class="resume-detail" data-ref="resumeDetail"></p>
+      <div class="timer-controls">
+        <button type="button" class="button-primary" data-ref="resumeContinue">Continue</button>
+        <button type="button" data-ref="resumeNew">Start new</button>
+      </div>
+    </div>
     ${SETUP_TEMPLATE}
 
     <div class="timer-run" data-ref="run" hidden>
@@ -75,6 +90,10 @@ const TEMPLATE = `
 
 interface Refs {
   setup: HTMLFormElement;
+  resume: HTMLElement;
+  resumeDetail: HTMLElement;
+  resumeContinue: HTMLButtonElement;
+  resumeNew: HTMLButtonElement;
   presets: HTMLElement;
   run: HTMLElement;
   name: HTMLElement;
@@ -201,6 +220,48 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
 
   await onTimerState(apply);
   await run(getTimerState);
+
+  const hideResume = (): void => {
+    refs.resume.hidden = true;
+    if (latest) {
+      render(refs, latest);
+    }
+  };
+  refs.resumeContinue.addEventListener("click", () => {
+    void run(resumePendingSession).then((ok) => {
+      if (ok) {
+        hideResume();
+      }
+    });
+  });
+  refs.resumeNew.addEventListener("click", () => {
+    refs.error.textContent = "";
+    discardPendingSession()
+      .then(hideResume)
+      .catch((error: unknown) => {
+        refs.error.textContent = isAppError(error)
+          ? error.message
+          : "Could not start a new session.";
+      });
+  });
+  // `latest` is assigned from callbacks, so read it through a function to keep
+  // TypeScript from narrowing it to its initial `null`.
+  const latestSnapshot = (): TimerSnapshot | null => latest;
+  const atLaunch = latestSnapshot();
+  if (atLaunch?.status === "idle") {
+    try {
+      const pending = await getPendingSession();
+      if (pending) {
+        refs.resumeDetail.textContent = describePending(pending);
+        refs.resume.hidden = false;
+        render(refs, latestSnapshot() ?? atLaunch);
+      }
+    } catch (error: unknown) {
+      refs.error.textContent = isAppError(error)
+        ? error.message
+        : "Could not check for an unfinished session.";
+    }
+  }
   await loadPresets();
 }
 
@@ -233,6 +294,10 @@ function collectRefs(root: HTMLElement): Refs {
 
   return {
     setup: ref<HTMLFormElement>("setup"),
+    resume: ref("resume"),
+    resumeDetail: ref("resumeDetail"),
+    resumeContinue: ref<HTMLButtonElement>("resumeContinue"),
+    resumeNew: ref<HTMLButtonElement>("resumeNew"),
     presets: ref("presets"),
     run: ref("run"),
     name: ref("name"),
@@ -260,7 +325,8 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
   const timed = status === "running" || status === "paused";
   const inInterval = phase === "focus" || phase === "break";
 
-  refs.setup.hidden = status !== "idle";
+  // The launch prompt to resume an interrupted session replaces the setup form.
+  refs.setup.hidden = status !== "idle" || !refs.resume.hidden;
   refs.run.hidden = status === "idle";
 
   refs.name.textContent = snapshot.config?.name ?? "";
@@ -315,6 +381,22 @@ function phaseLabel(snapshot: TimerSnapshot): string {
           ? "Break starts in"
           : "";
   return snapshot.status === "paused" ? `Paused · ${name}` : name;
+}
+
+function describePending(pending: PendingSession): string {
+  const left = formatClock(pending.remainingMs);
+  switch (pending.phase) {
+    case "focus":
+      return `${pending.name} · Focus, ${left} left`;
+    case "break":
+      return `${pending.name} · Break, ${left} left`;
+    case "countdown":
+      return `${pending.name} · About to start a break`;
+    case "awaitingDecision":
+      return `${pending.name} · Break finished`;
+    case "saveOrDiscard":
+      return `${pending.name} · Ended, not saved yet`;
+  }
 }
 
 function promptText(snapshot: TimerSnapshot): string {

@@ -30,3 +30,18 @@ export interface StartTimerRequest {
   focusSeconds: number;
   breakSeconds: number;
 }
+
+/** Mirrors `PendingSession` in `src-tauri/src/modules/timer/service.rs`. */
+export type ResumePhase =
+  | "focus"
+  | "break"
+  | "countdown"
+  | "awaitingDecision"
+  | "saveOrDiscard";
+
+export interface PendingSession {
+  name: string;
+  phase: ResumePhase;
+  remainingMs: number;
+  completedCycles: number;
+}
