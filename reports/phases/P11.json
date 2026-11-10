@@ -1,0 +1,96 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P11",
+  "phase_title": "History",
+  "status": "completed",
+  "completed_at": "2026-11-10T12:38:52-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "c737d88",
+  "summary": "History shows the user's past saved study sessions, newest first. The user resolved Q7 on 2026-11-10: history means past sessions, while saved and suggested time blocks remain the P07 preset chips. That changed P11's scope from its original 'list configurations' wording, and plan.md, docs/domain.md §2, docs/architecture.md and CLAUDE.md were updated to match. The backend has history/repository.rs, which reads study_sessions and session_intervals, and the history_sessions command. The frontend has a History view opened from the idle screen. Changes are uncommitted on top of c737d88.",
+  "tasks": [
+    {
+      "task_id": "P11-T01",
+      "title": "History query",
+      "status": "completed",
+      "acceptance_evidence": [
+        "history::repository::list returns one SessionSummary per saved session (id, name, startedAt, endedAt, focus/break seconds, completedCycles = count of break intervals, focusTimeSeconds = sum of measured focus intervals, completed = status 'completed'), ordered by started_at DESC, id DESC. history_sessions is registered in generate_handler!.",
+        "Unit tests cover ordering, cycles and focus time computed from intervals (two breaks including one skipped → 2 cycles; focus 1500 + 1490 + 1500 → 4490 s), incomplete sessions, an empty history, and the camelCase JSON shape.",
+        "The same SQL run read-only against the user's database returned 3 sessions newest first: History Study (completed, 1 cycle, 5 s), Work Session (incomplete, 0 cycles, 10 s), Math Session (completed, 1 cycle, 20 s). These match the stored intervals."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/history/repository.rs",
+        "src-tauri/src/modules/history/commands.rs",
+        "src-tauri/src/modules/history/mod.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml history",
+          "exit_code": 0,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 6 passed; 140 filtered out'. Five are history::repository tests: history_lists_sessions_newest_first, history_summarizes_cycles_and_focus_time, history_includes_incomplete_sessions, history_empty_when_no_sessions, summary_serializes_camel_case. The sixth matches the filter by name: timer::service::persistence_tests::restored_session_keeps_its_history_when_saved."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P11-T02",
+      "title": "History UI",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src/modules/history/ provides history.ts (HISTORY_TEMPLATE, mountHistory), history.api.ts and history.types.ts. A 'History' link under the setup form, shown only while idle and not during the resume prompt, opens the view. It lists name, Completed or Incomplete, the local date and time, and focus/break · cycles · time focused, with an empty state and a Back button that restores the setup form.",
+        "`bun run build` exit 0, and `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts.",
+        "The user ran the 4-step checklist in `bun run tauri dev` and reported 'all pass': (1) both existing sessions listed newest first with the right details; (2) Back shows the setup form; (3) a newly saved session appears at the top; (4) a discarded session does not appear.",
+        "Database check after the run: one new row, id 3 'History Study' (5 s / 2 s, completed, 1 cycle, 5 s focused), and no other new rows. That is consistent with step 3 saving and step 4 discarding."
+      ],
+      "files_changed": [
+        "src/modules/history/history.ts",
+        "src/modules/history/history.api.ts",
+        "src/modules/history/history.types.ts",
+        "src/modules/timer/timer.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10), and the agent has no UI input. Verified with `bun run build`, the import-boundary grep, the user's manual run, and a read-only database check."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 146,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 146 passed (141 before this phase); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Q7 resolved by the user: History shows past study sessions; saved and suggested time blocks remain the setup-screen presets. The plan's P11 tasks and the domain and architecture docs were rewritten to match. The P11 tests planned under the old scope (history_lists_saved_and_suggested, history_ordered_newest_first, history_empty_when_no_configs) were replaced by session-based tests before any were written.",
+    "The P09 risk that saved sessions were not visible anywhere in the UI is resolved."
+  ],
+  "remaining_risks": [
+    "History loads every saved session at once, with no paging or date filter. That is fine for personal use, but the list will grow without limit.",
+    "Sessions cannot be deleted or renamed from History.",
+    "Dates are shown in the system's local time zone, from UTC in the database. A time-zone change makes older entries display in the new zone.",
+    "Cycles are counted as break intervals. A session ended during its first break's countdown has 0 cycles, which matches the domain rule that a cycle completes only when its break ends or is skipped."
+  ]
+}

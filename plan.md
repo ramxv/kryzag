@@ -535,12 +535,12 @@
 
 ## Phase P11 — History
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P11.json`)
 - **Objective:** Show past study sessions saved in P09, newest first, so the user can look back at their studying. (Scope changed 2026-11-10 by Q7: saved and suggested time blocks are already listed and startable as the P07 preset chips.)
 - **Depends on:** P07, P09
 - **Source requirements:** `docs/domain.md` §2 (as updated for Q7); `docs/architecture.md` §Backend (History).
 - **Tasks:**
-  - [ ] **P11-T01 — History query**
+  - [x] **P11-T01 — History query**
     - Scope/deliverable:
       - `modules/history/` reads saved sessions (`study_sessions` + `session_intervals`) through a `history_sessions` command.
       - Each summary has the name, start/end times, focus/break, completed cycles (break intervals), total measured focus time, and completed/incomplete status, newest first.
@@ -554,7 +554,7 @@
       - `history_summarizes_cycles_and_focus_time`
       - `history_includes_incomplete_sessions`
       - `history_empty_when_no_sessions`
-  - [ ] **P11-T02 — History UI**
+  - [x] **P11-T02 — History UI**
     - Scope/deliverable: a History view, opened from the idle screen, listing the summaries with local dates and an empty state, and a way back to the setup form.
     - Depends on: P11-T01, P04-T05
     - Acceptance criteria (manual):
