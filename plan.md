@@ -360,12 +360,12 @@
 
 ## Phase P06 — SQLite persistence foundation
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P06.json`)
 - **Objective:** Set up a local SQLite database with migrations, shared through managed state.
 - **Depends on:** P01
 - **Source requirements:** `docs/architecture.md` §Persistence, §Tauri State.
 - **Tasks:**
-  - [ ] **P06-T01 — Database adapter and migrations**
+  - [x] **P06-T01 — Database adapter and migrations**
     - Scope/deliverable:
       - `infrastructure/database.rs` uses `rusqlite` with the `bundled` feature (A1).
       - The database file lives in the app data directory.
@@ -379,7 +379,7 @@
       - `fresh_db_applies_all_migrations`
       - `reopen_is_idempotent`
       - `failed_migration_rolls_back`
-  - [ ] **P06-T02 — Initial schema**
+  - [x] **P06-T02 — Initial schema**
     - Scope/deliverable: create tables for `time_block_configs`, `study_sessions` (with configuration snapshot fields), `session_intervals`, `session_notes(session_id, notes_json TEXT)` and `preferences`, following `docs/architecture.md` §Persistence. Don't add constraints for undecided behaviour.
     - Depends on: P06-T01
     - Acceptance criteria:
@@ -390,7 +390,7 @@
       - `schema_has_expected_tables`
       - `notes_json_accepts_large_document`
       - `config_check_rejects_focus_not_greater_than_break`
-  - [ ] **P06-T03 — Register database in managed state**
+  - [x] **P06-T03 — Register database in managed state**
     - Scope/deliverable: open the database in `setup`, register it as Tauri state, and map startup failures to a logged error.
     - Depends on: P06-T01
     - Acceptance criteria: the app starts with the database file created in the app data directory.

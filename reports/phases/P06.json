@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P06",
+  "phase_title": "SQLite persistence foundation",
+  "status": "completed",
+  "completed_at": "2026-11-10T02:58:41-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "28183cf",
+  "summary": "Added local SQLite persistence: infrastructure/database.rs (rusqlite 0.32.1, bundled SQLite) with ordered migrations tracked in PRAGMA user_version, each applied in its own transaction; foreign keys enabled and WAL journal mode for the file database. Migration 0001 creates time_block_configs, study_sessions (with configuration snapshot fields), session_intervals, session_notes(notes_json TEXT) and preferences. The database is opened at startup in the app data directory and registered as Tauri managed state. Changes are uncommitted on top of 28183cf, and the working tree also holds the uncommitted P05 changes.",
+  "tasks": [
+    {
+      "task_id": "P06-T01",
+      "title": "Database adapter and migrations",
+      "status": "completed",
+      "acceptance_evidence": [
+        "A fresh database goes from user_version 0 to the number of migrations, and its tables exist.",
+        "Reopening an existing file database applies no migrations; re-running CREATE TABLE would fail. It keeps inserted data (count 1) and stays at the latest version.",
+        "When a migration fails, everything in that migration is rolled back, including statements before the failing one (table half_done is absent). user_version stays at the last applied migration (1), and the error surfaces as AppError with code 'internal'.",
+        "Extra checks: a database with a newer schema version than the build supports is rejected, and foreign keys are enforced (an orphan session_notes insert fails)."
+      ],
+      "files_changed": [
+        "src-tauri/src/infrastructure/database.rs",
+        "src-tauri/src/infrastructure/mod.rs",
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml database",
+          "exit_code": 0,
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of 'test result: ok. 9 passed; 0 failed; 0 ignored; 71 filtered out': fresh_db_applies_all_migrations, reopen_is_idempotent, failed_migration_rolls_back, newer_schema_version_is_rejected, foreign_keys_are_enforced ... ok. reopen_is_idempotent uses a temporary file under the OS temp directory and removes it afterwards."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P06-T02",
+      "title": "Initial schema",
+      "status": "completed",
+      "acceptance_evidence": [
+        "infrastructure/migrations/0001_initial.sql creates exactly preferences, session_intervals, session_notes, study_sessions and time_block_configs.",
+        "session_notes.notes_json is TEXT and stores a JSON document over 1,000,000 characters that reads back unchanged.",
+        "The focus_seconds > break_seconds CHECK exists only on time_block_configs, which also checks for a non-blank name, positive durations, and source in ('suggested','user'), all confirmed rules from P02. A study_sessions snapshot with focus == break is accepted, and status and kind columns are unconstrained text, because their values are not decided yet."
+      ],
+      "files_changed": [
+        "src-tauri/src/infrastructure/migrations/0001_initial.sql",
+        "src-tauri/src/infrastructure/database.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml database",
+          "exit_code": 0,
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the same 9-test run: schema_has_expected_tables, notes_json_accepts_large_document, config_check_rejects_focus_not_greater_than_break, session_snapshots_are_not_constrained_by_config_rules ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P06-T03",
+      "title": "Register database in managed state",
+      "status": "completed",
+      "acceptance_evidence": [
+        "lib.rs setup resolves app_data_dir()/kryos.db, opens it with Database::open (which creates the directory and file and runs migrations) and registers it with app.manage. On failure it logs the path with log::error! and returns the error from setup, so the app does not run without storage.",
+        "Launch check: the user's own `bun run tauri dev` session (started 02:52:38) rebuilt and restarted Kryos with the P06 code (pid 77363, started 02:57:55). Afterwards ~/.local/share/com.ramxv.kryos/kryos.db existed (created 02:58, with -wal and -shm files). A read-only Python sqlite3 inspection showed user_version 1, journal_mode wal, and tables [preferences, session_intervals, session_notes, study_sessions, time_block_configs]. Before the change the directory held no kryos.db.",
+        "The agent's own `bun run tauri dev` attempt exited with code 1 because the user's session already held port 1420 (Vite 'Port 1420 is already in use'). That failure is unrelated to the P06 code."
+      ],
+      "files_changed": [
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "Tauri setup wiring needs the running app; verified by launching it and inspecting the database file it created."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 80,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 80 passed (71 before this phase + 9 infrastructure::database); bin and doc-tests: 0. Five dead_code warnings: Database's inner connection and the connection() accessor (first caller in P07), plus the 3 known from P04."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded; there are no frontend changes in this phase."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Closed the P05 evidence gap: this phase's baseline ran `cargo fmt --check` (exit 0) and `bun run build` (exit 0) on the unchanged P05 code, and reports/phases/P05.json now records both results."
+  ],
+  "remaining_risks": [
+    "A database open failure stops the app at startup. Because no logger backend is configured (see P01), the logged path and cause are only visible when a logger is added; the user sees Tauri's generic setup error.",
+    "Database wraps a single Connection in a Mutex. That is fine for this single-user desktop app, but long queries would serialize with every other database access.",
+    "Timestamps are planned as TEXT (ISO-8601) with no date library chosen yet; P07/P09 must write them consistently.",
+    "rusqlite 'bundled' compiles SQLite from C, which adds noticeable build time on a clean build.",
+    "Migrations are embedded with include_str!. Editing an already-applied migration file will not re-run it; new schema changes must be appended as new migrations."
+  ]
+}
