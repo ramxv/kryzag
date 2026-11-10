@@ -27,7 +27,7 @@
   - A5: Skipping a break goes to AwaitingDecision. This is also recorded in `docs/architecture.md` (see Q4).
 - **Unresolved questions** (the tasks they block are listed in brackets):
   - Q1: Which suggested presets ship by default (names and durations)? `docs/domain.md` §1 requires suggestions but doesn't list any. [blocks P07-T03]
-  - Q2: Which sound plays when focus completes (asset, licence, volume)? [blocks P05-T03]
+  - Q2 (resolved 2026-11-10 by the user): the focus-complete sound is `src-tauri/assets/sounds/focus-complete.wav` (Mixkit "Positive notification"; licence noted in `src-tauri/assets/sounds/README.md`).
   - Q3 (resolved 2026-11-10 by the user): choosing "continue" after pausing during the countdown resumes the countdown with its remaining seconds, then the break starts (confirms A4).
   - Q4 (resolved 2026-11-10 by the user): yes. A cycle whose break was skipped counts as a full focus/break cycle for completion.
   - Q5 (resolved 2026-11-10 by the user): Reset is not allowed during the 10-second transition countdown.
@@ -327,12 +327,12 @@
 
 ## Phase P05 — Focus-complete notification and sound
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P05.json`)
 - **Objective:** Send an OS notification and play a sound when a focus interval completes.
 - **Depends on:** P04
 - **Source requirements:** `docs/domain.md` §1 Session (focus block); `docs/architecture.md` §Desktop Behavior, §Boundaries (adapters live in infrastructure).
 - **Tasks:**
-  - [ ] **P05-T01 — Effect dispatch from the service**
+  - [x] **P05-T01 — Effect dispatch from the service**
     - Scope/deliverable:
       - The service maps the domain `FocusCompleted` effect to calls on notifier and sound adapters.
       - The adapters sit behind a minimal interface so tests can record calls (this is a justified trait, per `docs/architecture.md`).
@@ -344,14 +344,14 @@
       - `focus_completion_notifies_once`
       - `break_completion_does_not_notify`
       - `late_advance_notifies_once`
-  - [ ] **P05-T02 — Notification adapter**
+  - [x] **P05-T02 — Notification adapter**
     - Scope/deliverable: `infrastructure/notifications.rs` using `tauri-plugin-notification` (A2), with its capability permission added.
     - Depends on: P05-T01
     - Acceptance criteria: when a focus interval completes in `tauri dev`, an OS notification appears. If permission is denied, the failure is logged and the timer keeps running.
     - Unit tests to add/run: not applicable, because the adapter calls the OS. Verify manually and record the permission-denied behaviour.
-  - [ ] **P05-T03 — Sound adapter**
+  - [x] **P05-T03 — Sound adapter**
     - Scope/deliverable: `infrastructure/audio.rs` plays the selected sound asset.
-    - Depends on: P05-T01; **blocked by Q2** (the asset hasn't been chosen).
+    - Depends on: P05-T01. The asset is `src-tauri/assets/sounds/focus-complete.wav` (Q2).
     - Acceptance criteria: the sound plays once when focus completes. If no audio device is available, the failure is logged and the timer keeps running.
     - Unit tests to add/run: not applicable, because the adapter uses audio hardware. Verify manually.
 - **Phase verification:** P05-T01 unit tests, REG, and the manual notification and sound checks.

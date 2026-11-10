@@ -1,0 +1,127 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P05",
+  "phase_title": "Focus-complete notification and sound",
+  "status": "completed",
+  "completed_at": "2026-11-10T02:54:52-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "28183cf",
+  "summary": "When a focus interval completes, Kryos now shows an OS notification and plays a sound. The domain's FocusCompleted effect is dispatched through a FocusAlert interface (timer/effects.rs) from both commands and the ticker, after the timer lock is released. The adapters are tauri-plugin-notification (infrastructure/notifications.rs) and rodio 0.20.1 playing an embedded WAV (infrastructure/audio.rs). The user resolved Q2: the sound is src-tauri/assets/sounds/focus-complete.wav. Changes are uncommitted on top of 28183cf.",
+  "tasks": [
+    {
+      "task_id": "P05-T01",
+      "title": "Effect dispatch from the service",
+      "status": "completed",
+      "acceptance_evidence": [
+        "effects::dispatch calls every registered FocusAlert once per FocusCompleted effect. TimerService buffers effects so a rejected command or an unpublished tick cannot drop them.",
+        "Tests use two recording alerts, standing in for the notifier and the sound, and drive a TimerService with a FakeClock. One focus completion gives exactly one call to each alert; break completion gives none; a single late catch-up spanning focus, countdown and break gives exactly one; two cycles give two; a command's catch-up followed by a tick gives one."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/effects.rs",
+        "src-tauri/src/modules/timer/mod.rs",
+        "src-tauri/src/modules/timer/service.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "From the run that reported 'test result: ok. 56 passed; 0 failed; 0 ignored; 14 filtered out': focus_completion_notifies_once, break_completion_does_not_notify, late_advance_notifies_once, each_cycle_notifies_once, command_catch_up_notifies_once, dispatch_without_effects_does_nothing ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P05-T02",
+      "title": "Notification adapter",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Added tauri-plugin-notification (registered in lib.rs) with the 'notification:default' permission in capabilities/default.json. infrastructure/notifications.rs::show wraps the plugin, and NotificationAlert in timer/commands.rs logs failures with log::error! without affecting the timer.",
+        "Manual run, by the user in `bun run tauri dev` on 2026-11-10 with focus 0:20 and break 0:10, reported as 'all pass': a 'Focus complete' notification appeared when each focus ended, none appeared when the break ended, and the second cycle produced exactly one more.",
+        "Agent check: `dunstctl history` holds one entry with appname 'kryos', summary 'Focus complete', body 'Study: your break starts in 10 seconds.', and id 2. The dunst config has stack_duplicates = true, which merges identical notifications into one history entry, so a count of 1 with id 2 is consistent with the two sends the user observed. The dev log contained 0 'focus notification failed' lines."
+      ],
+      "files_changed": [
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock",
+        "src-tauri/capabilities/default.json",
+        "src-tauri/src/infrastructure/mod.rs",
+        "src-tauri/src/infrastructure/notifications.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "The adapter calls the OS notification service. Verified by the user's manual run and by the agent reading dunst's notification history; dispatch logic is unit-tested in P05-T01. The permission-denied path was not exercised: on Linux desktop the plugin has no permission prompt, and failures go to log::error!."
+    },
+    {
+      "task_id": "P05-T03",
+      "title": "Sound adapter",
+      "status": "completed",
+      "acceptance_evidence": [
+        "infrastructure/audio.rs embeds assets/sounds/focus-complete.wav with include_bytes! and plays it with rodio 0.20.1 (default features off, 'wav' only) on a background thread. Errors such as a missing audio device are logged and never block the caller.",
+        "Unit test embedded_focus_sound_decodes_as_wav passes: 2 channels, 44100 Hz, non-zero duration.",
+        "The user's manual run reported that the sound played once per focus completion and not when the break ended. The dev log contained 0 'focus sound failed' lines."
+      ],
+      "files_changed": [
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock",
+        "src-tauri/src/infrastructure/mod.rs",
+        "src-tauri/src/infrastructure/audio.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/assets/sounds/focus-complete.wav",
+        "src-tauri/assets/sounds/README.md"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+          "exit_code": 0,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "infrastructure::audio::tests::embedded_focus_sound_decodes_as_wav ... ok (within 'test result: ok. 71 passed; 0 failed; 0 ignored')"
+        }
+      ],
+      "test_alternative_reason": "Actual audio output needs hardware and was verified manually by the user; the unit test covers asset decoding only."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 71,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "Run after the final code change (P05-T03): lib 71 passed (3 shared::error, 11 presets::domain, 37 timer::domain, 13 timer::service, 6 timer::effects, 1 infrastructure::audio); bin and doc-tests 0. The pre-phase baseline was 64. Three dead_code warnings, unchanged from P04."
+    },
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "Last observed exit 0 after P05-T02. P05-T03's Rust files were then formatted with `cargo fmt` right before the final test run. The user interrupted a final re-run of --check, so it was not observed after T03. Follow-up 2026-11-10 (P06 baseline, P05 code unchanged): `cargo fmt --check` exit 0."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "Last observed exit 0 after P05-T02. P05-T03 changed no frontend files, so the result still applies. The user interrupted a final re-run. Follow-up 2026-11-10 (P06 baseline, P05 code unchanged): exit 0."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "The user resolved Q2: the wav moved from notification/ to src-tauri/assets/sounds/focus-complete.wav, with its source and licence recorded in the adjacent README.md.",
+    "Environment blockers fixed by the user: alsa-lib-devel installed (alsa 1.2.16.1), and dunst fixed (it had exited with 'Cannot open X11 display' because the systemd user environment lacked WAYLAND_DISPLAY).",
+    "The P04 risk that FocusCompleted was dropped is resolved: commands and the ticker now dispatch it after releasing the timer lock."
+  ],
+  "remaining_risks": [
+    "Notification and sound behaviour is verified only on Linux/Sway with dunst and ALSA. macOS and Windows permission prompts and audio stacks are unverified.",
+    "On Linux, bundling and running now require ALSA (alsa-lib-devel to build, libasound at runtime).",
+    "Commands run on Tauri's main thread, and the notification call (D-Bus) runs synchronously there when a command's catch-up completes a focus. It is brief but not offloaded.",
+    "No logger backend is configured (noted in P01), so 'focus notification failed' and 'focus sound failed' messages are not persisted outside the dev console.",
+    "The agent could not drive the UI (the ydotoold socket is root-only), so the end-to-end checks depend on the user's manual run."
+  ]
+}
