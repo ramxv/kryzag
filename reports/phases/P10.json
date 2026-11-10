@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P10",
+  "phase_title": "Interrupted-session recovery",
+  "status": "completed",
+  "completed_at": "2026-11-10T12:25:37-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "fc12b0c",
+  "summary": "If Kryos closes during a session, its state is kept and offered back at the next launch. The timer domain can report a resume point and rebuild a session from one, paused. The service persists a versioned ActiveSession document (config, phase, remaining time, cycles, active elapsed time, session start/end, finished intervals) and restores from it, keeping the session's original UTC history. Migration 0003 adds a single-row active_session table, and timer/repository.rs saves, loads and clears it (an unreadable row is logged and deleted). The ticker persists on change and every 15 s while running, a window-close hook writes a final snapshot, saving or discarding clears it, and startup never clears it. The launch prompt offers Continue or Start new. Changes are uncommitted on top of fc12b0c.",
+  "tasks": [
+    {
+      "task_id": "P10-T01",
+      "title": "Active-session snapshot persistence",
+      "status": "completed",
+      "acceptance_evidence": [
+        "TimerService::persistence() returns Save(ActiveSession) when status, phase, cycles, or (when not running) remaining time changed, or every 15 s while running, and Clear when the timer is idle again after a session. It returns None when nothing changed, including at launch. persist_now() writes unconditionally; the window CloseRequested handler in lib.rs calls it.",
+        "Matches the in-memory state: stored_snapshot_matches_in_memory_state compares name, durations, remaining time, cycles and timestamps with TimerService::state(); snapshot_written_on_transition covers start, pause, reset while paused, resume and the focus→countdown transition.",
+        "Cleared after ending: snapshot_cleared_after_save_or_discard returns Persist::Clear after both save_session and discard_session.",
+        "Storage: migration 0003_active_session.sql creates active_session (id = 1 CHECK). repository::save upserts the single row; snapshot_round_trip and save_replaces_the_previous_snapshot pass.",
+        "Database read-only after the user's manual run: PRAGMA user_version = 3, the active_session table exists, and its row count is 0 after 'Start new'."
+      ],
+      "files_changed": [
+        "src-tauri/src/infrastructure/migrations/0003_active_session.sql",
+        "src-tauri/src/infrastructure/database.rs",
+        "src-tauri/src/modules/timer/repository.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/modules/timer/domain.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/modules/timer/mod.rs",
+        "src-tauri/src/modules/sessions/service.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::service",
+          "exit_code": 0,
+          "passed": 22,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 22 passed'. New persistence_tests: startup_idle_does_not_clear_snapshot, snapshot_written_on_transition, running_session_is_persisted_periodically, stored_snapshot_matches_in_memory_state, persist_now_clears_when_idle (plus the restore tests listed under T02) ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::repository",
+          "exit_code": 0,
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "snapshot_round_trip, save_replaces_the_previous_snapshot, start_new_clears_snapshot, corrupt_snapshot_is_discarded_with_logged_error, empty_table_loads_none ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml sessions",
+          "exit_code": 0,
+          "passed": 14,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Includes snapshot_cleared_after_save_or_discard ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P10-T02",
+      "title": "Restore on launch",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Domain: Timer::resume_point / Timer::restored. Focus and break come back Paused with the stored remaining time and the active elapsed time. A running or paused countdown comes back as CountdownPausedDecision. AwaitingDecision and SaveOrDiscard come back as they were. Nothing runs until the user acts.",
+        "Service: restore() is allowed only while idle, rejects an unsupported document version, revalidates the configuration, and keeps preset_id, the original started/ended text and the finished intervals. The in-progress interval keeps its original start unless it is later reset.",
+        "restored_session_keeps_its_history_when_saved: a session interrupted 3 s into its break and restored an hour later is saved with focus 08:00:00→08:00:20Z (20 s) and break 08:00:30→09:00:07Z (10 s = 3 s + 7 s), completed.",
+        "Commands active_session_pending, active_session_resume and active_session_discard are registered. The UI shows 'Continue your last session?' with the name, phase and time left, and the Continue and Start new buttons. The setup form stays hidden while the prompt is shown.",
+        "Manual run by the user in `bun run tauri dev`, reported as 'all pass': (1) killing the app mid-focus with `pkill -9` and relaunching showed the prompt with roughly the remaining time; (2) Continue restored it paused with that time left, and Resume counted down; (3) a normal window close followed by a relaunch showed the time left at close; (4) Start new showed the setup form; (5) the next launch showed no prompt."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/lib.rs",
+        "src/modules/timer/timer.ts",
+        "src/modules/timer/timer.api.ts",
+        "src/modules/timer/timer.types.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::domain",
+          "exit_code": 0,
+          "passed": 50,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 50 passed'. New: idle_and_ended_have_no_resume_point, running_focus_resumes_paused_with_remaining_and_spent_time, paused_break_resumes_paused, running_countdown_resumes_as_decision, decision_states_resume_as_is ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::service",
+          "exit_code": 0,
+          "passed": 22,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same 22-test run: restore_returns_paused_state_with_remaining_time, restored_session_keeps_its_history_when_saved, restore_rejected_when_not_idle, restore_rejects_unsupported_version ... ok. start_new_clears_snapshot and corrupt_snapshot_is_discarded_with_logged_error are in timer::repository (above)."
+        }
+      ],
+      "test_alternative_reason": "The UI prompt has no frontend test runner (plan Q10); it is verified by `bun run build` and the user's manual kill-and-relaunch run."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 141,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 141 passed (121 before this phase); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded; `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts."
+    }
+  ],
+  "test_corrections": [
+    {
+      "test": "infrastructure::database::tests::schema_has_expected_tables",
+      "original_assertion": "tables == [preferences, session_intervals, session_notes, study_sessions, time_block_configs]",
+      "updated_assertion": "tables == [active_session, preferences, session_intervals, session_notes, study_sessions, time_block_configs]",
+      "reason": "This phase's planned migration 0003 adds the active_session table. The test lists the exact schema, so the new table was added; no other expectation changed.",
+      "corroborating_evidence": "The user's real database shows user_version 3 and the active_session table."
+    }
+  ],
+  "issues_resolved": [
+    "The P09 risk that closing during the save-or-discard prompt lost the session is resolved: that state is persisted and offered back at launch.",
+    "Session start and end times are now stored as UTC text when they happen (rather than recomputed from instants), so a restored session keeps its original times."
+  ],
+  "remaining_risks": [
+    "A crash (kill -9 or power loss) can lose up to 15 s of progress in a running interval, because the running state is persisted every 15 s. Normal window closes write a final snapshot.",
+    "Time while the app was closed is not counted; the session resumes paused. This follows the plan's 'restores the session paused'.",
+    "The window-close hook covers CloseRequested only. An OS shutdown that terminates the process without a close event relies on the last periodic write.",
+    "SQLite is written from the ticker thread at most every 15 s while running, plus on changes. That is negligible, but it does write to disk during long sessions.",
+    "Persist failures (such as a locked or full disk) are logged without a logger backend (P01 risk), so the user is not told when resume data could not be saved."
+  ]
+}

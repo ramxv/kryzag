@@ -499,12 +499,12 @@
 
 ## Phase P10 — Interrupted-session recovery
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P10.json`)
 - **Objective:** If Kryos closes during a running session, keep its state and offer to resume it or start a new one on the next launch.
 - **Depends on:** P09
 - **Source requirements:** `docs/domain.md` §1 edge case "closed during a running session"; `docs/architecture.md` §Timer implementation guidance.
 - **Tasks:**
-  - [ ] **P10-T01 — Active-session snapshot persistence**
+  - [x] **P10-T01 — Active-session snapshot persistence**
     - Scope/deliverable: persist a snapshot (configuration, state, remaining time, cycles) on every state change and on window close. Wall-clock timestamps are used only for restoring after a restart.
     - Depends on: P09-T01
     - Acceptance criteria:
@@ -514,7 +514,7 @@
       - `snapshot_written_on_transition`
       - `snapshot_cleared_after_save_or_discard`
       - `snapshot_round_trip`
-  - [ ] **P10-T02 — Restore on launch**
+  - [x] **P10-T02 — Restore on launch**
     - Scope/deliverable:
       - At startup, if a snapshot exists, the frontend asks "continue last session" or "start new".
       - Continue restores the session paused, using the remaining time stored in the snapshot.
