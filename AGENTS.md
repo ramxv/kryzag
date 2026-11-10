@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Project Documentation
+
+Before making changes, look up project information in `docs/` and read the documents relevant to the task. Consult `docs/domain.md` for domain concepts and `docs/architecture.md` for architecture guidance, and use that context to inform implementation decisions.
+
 ## Project Structure & Module Organization
 
 Kryos is a Tauri 2 desktop application with a vanilla TypeScript frontend and a Rust backend.

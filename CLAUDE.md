@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+@AGENTS.md
+
+## Current State
+
+The code is still the Tauri 2 + vanilla TS template (a single `greet` command in `src-tauri/src/lib.rs`, a greeting form in `index.html`/`src/main.ts`). Kryos is planned as a study timer with configurable focus/break intervals. The target design lives in `docs/architecture.md` (structure, module boundaries, timer state machine, candidate SQLite schema) and `docs/domain.md` (business rules). Read both before adding features. Build toward that design one vertical slice at a time, and add a feature directory only when its first real code needs it.
+
+## Commands
+
+- `bun run tauri dev`: run the desktop app (it starts Vite on port 1420 through `beforeDevCommand`)
+- `bun run build`: `tsc` type check + Vite build (the only frontend check; no linter or test runner)
+- `cargo test --manifest-path src-tauri/Cargo.toml`: Rust tests
+- `cargo test --manifest-path src-tauri/Cargo.toml <test_name_substring>`: run a single Rust test
+- `cargo fmt --manifest-path src-tauri/Cargo.toml`: format Rust
+
+## Architecture Essentials
+
+- **Modular monolith, organized by feature**: timer, sessions, presets, history and preferences, mirrored in `src/modules/` and `src-tauri/src/modules/`. Infrastructure adapters (SQLite, notifications, audio) go in `src-tauri/src/infrastructure/`. Don't add extra crates, DI frameworks or a trait for every service.
+- **Rust is authoritative** for timer state, transitions, validation and persistence. TypeScript only renders. It can animate the countdown between Rust events, but it must never be the source of truth for elapsed time.
+- **Thin Tauri commands**: `commands.rs` calls the module's service, and domain rules live in pure `domain.rs` code that can be tested without Tauri. Map typed errors to a serializable `{ code, message }` shape at the boundary.
+- **Frontend boundary**: call `invoke()` only from each module's `*.api.ts` wrapper, never from scattered UI files.
+- **Timer**: measure time with a monotonic clock, not decremented ticks. In tests, use explicit timestamps or mocked time, never real sleeps. States: Idle → Focus → TransitionCountdown (10s) → Break → AwaitingDecision → (continue → Focus) | SaveOrDiscard → End.
+- **Terminology**: keep *time-block configuration (preset)*, *study session* and *interval* as separate concepts. History rows snapshot the configuration values so they stay accurate after a preset is edited.
+- **Themes** (Helios, Selene, Eos) are CSS variable token sets. Zen mode hides UI and never changes timer semantics.
+
+## Domain Rules to Respect
+
+- Focus duration must be strictly greater than break duration.
+- When focus completes, Kryos sends a notification and plays a sound, then starts a 10s countdown that begins the break automatically. If the user pauses during that countdown, ask whether to continue or end the session.
+- Reset restarts the **current interval**, not the whole session. Breaks can be skipped. A session counts as completed only after a full focus/break cycle. Saving stores the configuration, the session name and the notes (as JSON). If Kryos closes mid-session, it saves the last configuration and offers to resume the session or start a new one.
+- The app opens fullscreen. The window config in `tauri.conf.json` is still the template's 800×600.
+- History lists past saved time-block configurations plus the suggested ones.
