@@ -3,6 +3,18 @@ import type { StartTimerRequest } from "./timer.types";
 type Block = "focus" | "break";
 type Field = "name" | Block;
 
+export interface SetupOptions {
+  /** The user ticked "Save as a preset". */
+  save: boolean;
+}
+
+export interface SetupController {
+  /** Replaces the form values, e.g. when a preset is picked. */
+  fill(values: StartTimerRequest): void;
+  /** Shows or hides "Save as a preset"; hiding also unticks it. */
+  setSaveAllowed(allowed: boolean): void;
+}
+
 type Validation =
   | { ok: true; request: StartTimerRequest }
   | { ok: false; message: string; fields: Field[] };
@@ -39,6 +51,10 @@ function durationField(block: Block, label: string): string {
 
 export const SETUP_TEMPLATE = `
   <form class="setup" data-ref="setup" novalidate>
+    <div class="setup-presets" data-ref="presets" hidden>
+      <span class="setup-presets-label" id="setup-presets-label">Presets</span>
+      <ul class="preset-list" aria-labelledby="setup-presets-label"></ul>
+    </div>
     <label class="setup-name">
       <span class="visually-hidden">Session name</span>
       <input name="name" type="text" maxlength="80" value="Study"
@@ -49,6 +65,10 @@ export const SETUP_TEMPLATE = `
       ${durationField("break", "Break")}
     </div>
     <p class="setup-hint" id="setup-hint" aria-live="polite"></p>
+    <label class="setup-save">
+      <input type="checkbox" name="save" />
+      <span>Save as a preset</span>
+    </label>
     <button type="submit" class="button-primary">Start session</button>
   </form>
 `;
@@ -56,8 +76,9 @@ export const SETUP_TEMPLATE = `
 /** Wires the setup form: live validation, steppers, and submit. */
 export function bindSetup(
   form: HTMLFormElement,
-  onStart: (request: StartTimerRequest) => void,
-): void {
+  onStart: (request: StartTimerRequest, options: SetupOptions) => void,
+  onChange?: (request: StartTimerRequest | null) => void,
+): SetupController {
   const name = query<HTMLInputElement>(form, 'input[name="name"]');
   const inputs: Record<Block, HTMLInputElement> = {
     focus: query<HTMLInputElement>(form, 'input[name="focus"]'),
@@ -65,6 +86,7 @@ export function bindSetup(
   };
   const hint = query<HTMLElement>(form, ".setup-hint");
   const submit = query<HTMLButtonElement>(form, 'button[type="submit"]');
+  const save = query<HTMLInputElement>(form, 'input[name="save"]');
 
   const update = (): Validation => {
     const result = validate(name.value, inputs.focus.value, inputs.break.value);
@@ -95,6 +117,7 @@ export function bindSetup(
       hint.dataset.tone = "error";
     }
     submit.disabled = !result.ok;
+    onChange?.(result.ok ? result.request : null);
     return result;
   };
 
@@ -137,11 +160,31 @@ export function bindSetup(
     event.preventDefault();
     const result = update();
     if (result.ok) {
-      onStart(result.request);
+      onStart(result.request, { save: !save.disabled && save.checked });
     }
   });
 
   update();
+
+  return {
+    fill(values: StartTimerRequest): void {
+      name.value = values.name;
+      inputs.focus.value = formatDuration(values.focusSeconds);
+      inputs.break.value = formatDuration(values.breakSeconds);
+      save.checked = false;
+      update();
+    },
+    setSaveAllowed(allowed: boolean): void {
+      save.disabled = !allowed;
+      if (!allowed) {
+        save.checked = false;
+      }
+      const label = save.closest<HTMLElement>(".setup-save");
+      if (label) {
+        label.hidden = !allowed;
+      }
+    },
+  };
 }
 
 /** Basic checks for instant feedback; Rust revalidates authoritatively. */

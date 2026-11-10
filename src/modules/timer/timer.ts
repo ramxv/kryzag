@@ -1,4 +1,7 @@
 import { isAppError } from "../../shared/types/app-error";
+import { renderPresetPicker } from "../presets/preset-picker";
+import { listPresets, savePreset } from "../presets/presets.api";
+import type { Preset } from "../presets/presets.types";
 import {
   continueSession,
   endSession,
@@ -8,10 +11,15 @@ import {
   resetTimer,
   resumeTimer,
   skipBreak,
+  startPresetTimer,
   startTimer,
 } from "./timer.api";
-import { SETUP_TEMPLATE, bindSetup } from "./timer-setup";
-import type { TimerSnapshot } from "./timer.types";
+import {
+  SETUP_TEMPLATE,
+  bindSetup,
+  type SetupController,
+} from "./timer-setup";
+import type { StartTimerRequest, TimerSnapshot } from "./timer.types";
 
 type Action =
   | "pause"
@@ -59,6 +67,7 @@ const TEMPLATE = `
 
 interface Refs {
   setup: HTMLFormElement;
+  presets: HTMLElement;
   run: HTMLElement;
   name: HTMLElement;
   phase: HTMLElement;
@@ -94,9 +103,71 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
     }
   };
 
-  bindSetup(refs.setup, (request) => {
-    void run(() => startTimer(request));
-  });
+  let presets: Preset[] = [];
+  let selected: Preset | null = null;
+  let current: StartTimerRequest | null = null;
+  let setup: SetupController | null = null;
+
+  /** The existing preset (suggested or saved) the form currently matches. */
+  const matching = (): Preset | null =>
+    current === null
+      ? null
+      : (presets.find((preset) => matches(preset, current as StartTimerRequest)) ??
+        null);
+
+  // An existing preset cannot be saved again, so hide the option for it.
+  const refreshSaveOption = (): void => {
+    setup?.setSaveAllowed(current !== null && matching() === null);
+  };
+
+  const showPresets = (): void => {
+    renderPresetPicker(refs.presets, presets, selected?.id ?? null, (preset) => {
+      selected = preset;
+      setup?.fill(preset);
+      showPresets();
+    });
+  };
+
+  const loadPresets = async (): Promise<void> => {
+    try {
+      presets = await listPresets();
+      showPresets();
+      refreshSaveOption();
+    } catch (error: unknown) {
+      refs.error.textContent = isAppError(error)
+        ? error.message
+        : "Could not load presets.";
+    }
+  };
+
+  setup = bindSetup(
+    refs.setup,
+    (request, { save }) => {
+      void run(async () => {
+        const existing = matching();
+        if (existing) {
+          return startPresetTimer(existing.id);
+        }
+        if (save) {
+          const saved = await savePreset(request);
+          selected = saved;
+          void loadPresets();
+          return startPresetTimer(saved.id);
+        }
+        // "Do not save": start from the form values without storing them.
+        return startTimer(request);
+      });
+    },
+    (request) => {
+      current = request;
+      if (selected && (request === null || !matches(selected, request))) {
+        selected = null;
+        showPresets();
+      }
+      refreshSaveOption();
+    },
+  );
+  refreshSaveOption();
 
   for (const action of Object.keys(ACTIONS) as Action[]) {
     refs.buttons[action].addEventListener("click", () => {
@@ -112,6 +183,16 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
 
   await onTimerState(apply);
   await run(getTimerState);
+  await loadPresets();
+}
+
+/** True when the form still holds exactly the picked preset's values. */
+function matches(preset: Preset, request: StartTimerRequest): boolean {
+  return (
+    preset.name === request.name &&
+    preset.focusSeconds === request.focusSeconds &&
+    preset.breakSeconds === request.breakSeconds
+  );
 }
 
 function collectRefs(root: HTMLElement): Refs {
@@ -134,6 +215,7 @@ function collectRefs(root: HTMLElement): Refs {
 
   return {
     setup: ref<HTMLFormElement>("setup"),
+    presets: ref("presets"),
     run: ref("run"),
     name: ref("name"),
     phase: ref("phase"),

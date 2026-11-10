@@ -16,6 +16,10 @@ export function startTimer(request: StartTimerRequest): Promise<TimerSnapshot> {
   });
 }
 
+export function startPresetTimer(presetId: number): Promise<TimerSnapshot> {
+  return invokeCommand<TimerSnapshot>("timer_start_preset", { presetId });
+}
+
 export function pauseTimer(): Promise<TimerSnapshot> {
   return invokeCommand<TimerSnapshot>("timer_pause");
 }
