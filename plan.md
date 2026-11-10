@@ -401,16 +401,12 @@
 
 ## Phase P07 — Presets: create, save, suggest and select
 
-- **Status:** in_progress
-- **Progress (2026-11-10):**
-  - P07-T01, T02 and T03 are implemented. `cargo test` passes 100 tests (including the duplicate-preset rule); T03 seeds "Classic" 25/5 through migration 0002 (Q1).
-  - P07-T04 is implemented on top of the user's redesigned setup form: preset chips, a "Save as a preset" checkbox, and start-from-preset. `bun run build` passes.
-  - **Waiting on:** the P07-T04 manual checklist, which needs a person because the agent has no UI input (`/tmp/.ydotool_socket` is root-only). One open observation: an agent screenshot showed "Save as a preset" checked on launch, although the markup has no `checked` attribute. The first checklist step confirms its initial state.
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P07.json`)
 - **Objective:** Let users create a configuration, save it (or not) and start a session from it, with suggested presets available.
 - **Depends on:** P02, P04, P06
 - **Source requirements:** `docs/domain.md` §1 (time block components, save / don't save configuration); `docs/architecture.md` §Backend (Presets).
 - **Tasks:**
-  - [ ] **P07-T01 — Preset repository**
+  - [x] **P07-T01 — Preset repository**
     - Scope/deliverable: `modules/presets/repository.rs` provides insert, list (with source) and get by id, using validated `TimeBlockConfig`.
     - Depends on: P06-T02, P02-T02
     - Acceptance criteria: an inserted config round-trips with all fields; list returns user and suggested presets with their correct source.
@@ -418,7 +414,7 @@
       - `insert_and_get_round_trip`
       - `list_includes_source`
       - `get_missing_returns_not_found`
-  - [ ] **P07-T02 — Preset service and commands**
+  - [x] **P07-T02 — Preset service and commands**
     - Scope/deliverable:
       - Commands: `presets_list`, `presets_save`, and `timer_start` taking either a preset id or an unsaved config.
       - An unsaved config can start a session without being persisted ("do not save").
@@ -430,12 +426,12 @@
     - Unit tests to add/run:
       - `save_rejects_invalid_config_without_insert`
       - `start_unsaved_config_does_not_persist`
-  - [ ] **P07-T03 — Seed suggested presets**
+  - [x] **P07-T03 — Seed suggested presets**
     - Scope/deliverable: a migration or seed inserts the suggested presets with `source = suggested`, idempotently.
     - Depends on: P07-T01. Values per Q1: "Classic" 25/5.
     - Acceptance criteria: the suggested presets exist exactly once after repeated startups.
     - Unit tests to add/run: `suggested_seed_is_idempotent`
-  - [ ] **P07-T04 — Configuration UI**
+  - [x] **P07-T04 — Configuration UI**
     - Scope/deliverable:
       - `src/modules/presets/` provides a form for the name and focus/break durations, with an immediate focus > break check.
       - The user can save the configuration or start without saving.

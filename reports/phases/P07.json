@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P07",
+  "phase_title": "Presets: create, save, suggest and select",
+  "status": "completed",
+  "completed_at": "2026-11-10T11:50:26-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "fe12a6d",
+  "summary": "Users can save time-block configurations as presets, pick saved or suggested presets, and start a session from a preset or from unsaved form values. The backend has a repository, a service (validation and duplicate rejection), presets_list/presets_save/timer_start_preset commands, a UTC timestamp helper and an AppError::NotFound variant. Migration 0002 seeds the suggested 'Classic' 25/5 preset (Q1). The UI adds preset chips, a 'Save as a preset' option that is hidden while the form matches an existing preset, and start-from-preset, built on the user's setup-form redesign (48162ba). All code was committed in 413378f and f6d99d5, and the working tree at fe12a6d was clean when verified.",
+  "tasks": [
+    {
+      "task_id": "P07-T01",
+      "title": "Preset repository",
+      "status": "completed",
+      "acceptance_evidence": [
+        "presets/repository.rs: insert, list (newest first, with source) and get by id. Rows are revalidated through TimeBlockConfig::new, so a corrupt row is an internal error.",
+        "An inserted config round-trips with every field, list returns user and suggested presets with the correct source, and a missing id returns AppError code 'preset.not_found'."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/presets/repository.rs",
+        "src-tauri/src/modules/presets/mod.rs",
+        "src-tauri/src/shared/error.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 26 passed; 0 failed; 0 ignored; 74 filtered out' at fe12a6d. This run covers the T01 tests (insert_and_get_round_trip, list_includes_source, get_missing_returns_not_found, corrupt_row_is_an_internal_error), the T02 and T03 tests below, and the presets::domain tests from P02."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P07-T02",
+      "title": "Preset service and commands",
+      "status": "completed",
+      "acceptance_evidence": [
+        "presets_list and presets_save are registered, and timer_start_preset(presetId) loads a stored config and starts the timer through TimerService::start_config. The existing timer_start still starts from unsaved form values without writing anything.",
+        "Saving an invalid config returns the domain validation code and leaves the table unchanged. Starting an unsaved config adds no row. A config with the same name and durations as an existing suggested or user preset returns 'preset.duplicate' and adds no row (rule added at the user's request; see plan.md P07-T02).",
+        "shared/time.rs formats UTC ISO-8601 timestamps. Its test values were cross-checked with `date -u -d @<seconds>`, and that check caught one wrong expected value before the test ever ran.",
+        "Database check after the user's manual run: row 4 'Math Session' (20 s / 10 s, source 'user', created_at 2026-11-10T16:49:08Z) exists. Its created_at matches the ISO-8601 UTC format."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/presets/service.rs",
+        "src-tauri/src/modules/presets/commands.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/shared/time.rs",
+        "src-tauri/src/shared/mod.rs",
+        "src-tauri/src/shared/error.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same 26-test run. T02 tests: save_stores_user_preset, save_rejects_invalid_config_without_insert, save_rejects_duplicate_of_suggested_preset, save_rejects_duplicate_of_saved_preset, save_allows_presets_that_differ_in_name_or_durations, start_unsaved_config_does_not_persist, start_from_saved_preset_uses_its_durations, load_missing_preset_is_not_found, preset_view_serializes_camel_case ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml shared::time",
+          "exit_code": 0,
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "formats_epoch, formats_known_instants, timestamps_sort_chronologically_as_text, now_is_well_formed ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P07-T03",
+      "title": "Seed suggested presets",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Migration 0002_suggested_presets.sql inserts 'Classic' (1500 s / 300 s, source 'suggested'), per the user's answer to Q1. The migration runner applies it exactly once per database.",
+        "suggested_seed_is_idempotent opens the same database file 4 times and finds exactly one suggested preset, Classic. fresh_database_lists_only_the_classic_suggestion confirms a new database lists exactly Classic 1500/300.",
+        "On the user's real database: PRAGMA user_version = 2, and exactly one suggested row exists (id 2, Classic 1500/300)."
+      ],
+      "files_changed": [
+        "src-tauri/src/infrastructure/migrations/0002_suggested_presets.sql",
+        "src-tauri/src/infrastructure/database.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same 26-test run: suggested_seed_is_idempotent, fresh_database_lists_only_the_classic_suggestion ... ok. The full suite (100 passed) also includes infrastructure::database::tests::reopen_is_idempotent, which now asserts the seed is not re-applied."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P07-T04",
+      "title": "Configuration UI",
+      "status": "completed",
+      "acceptance_evidence": [
+        "UI added on top of the user's setup redesign: preset chips (src/modules/presets/), a 'Save as a preset' checkbox, SetupController.fill/setSaveAllowed in timer-setup.ts, and the start choice in timer.ts. That choice is: if the form matches an existing preset, start from that preset; else if Save is ticked, save then start from the new preset; else start from the form values without saving.",
+        "`bun run build` exit 0, and `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts.",
+        "The user ran the 7-step manual checklist in `bun run tauri dev` and reported 'P07 all pass'. That covers the Classic chip and an unticked Save option on launch, Save hiding and reappearing as the form matches or stops matching a preset, saving a preset, starting from a picked preset, an unsaved start not being stored, and an inline error with a disabled Start for invalid durations. This also settles the earlier observation of a ticked Save box in an agent screenshot: the user confirmed it starts unticked.",
+        "Database check: the user's first 'all pass' was not backed by the data, since no write had happened after 03:13 EST, so the agent asked for step 3 to be repeated. The user saved 'Math Session' (20 s / 10 s), and the agent's read-only sqlite3 query shows it as row 4, source 'user'."
+      ],
+      "files_changed": [
+        "src/modules/presets/preset-picker.ts",
+        "src/modules/presets/presets.api.ts",
+        "src/modules/presets/presets.types.ts",
+        "src/modules/timer/timer-setup.ts",
+        "src/modules/timer/timer.api.ts",
+        "src/modules/timer/timer.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10), and the agent has no UI input (/tmp/.ydotool_socket is root-only). Verified with `bun run build`, the import-boundary grep, the user's manual checklist, and reading the database read-only."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences at fe12a6d. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 100,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 100 passed at fe12a6d (80 before this phase); bin and doc-tests: 0. Two dead_code warnings, both for P09: TimerState::Ended and Timer::finish."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded at fe12a6d. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [
+    {
+      "test": "infrastructure::database::tests::reopen_is_idempotent",
+      "original_assertion": "count(*) FROM time_block_configs == 1",
+      "updated_assertion": "count(*) WHERE source = 'user' == 1, and count(*) WHERE source = 'suggested' == 1",
+      "reason": "Q1 (decided by the user) adds a seeded suggested preset to every database, so the table is never empty. The updated test still proves reopening keeps data, and now also proves the seed is not re-applied.",
+      "corroborating_evidence": "suggested_seed_is_idempotent and the user's real database (exactly one suggested row)."
+    },
+    {
+      "test": "modules::presets::repository::tests::list_includes_source",
+      "original_assertion": "list == [(Mine, User), (Suggested, Suggested)]",
+      "updated_assertion": "list == [(Mine, User), (Suggested, Suggested), (Classic, Suggested)]",
+      "reason": "The seeded Classic is present and has the oldest created_at, so it sorts last in the newest-first order.",
+      "corroborating_evidence": "fresh_database_lists_only_the_classic_suggestion"
+    },
+    {
+      "test": "modules::presets::repository::tests::list_is_empty_without_presets",
+      "original_assertion": "list(fresh db).is_empty()",
+      "updated_assertion": "Replaced by fresh_database_lists_only_the_classic_suggestion: a fresh database lists exactly [(Classic, 1500, 300, Suggested)]",
+      "reason": "Q1 means a fresh database is no longer empty; the new assertion is stricter.",
+      "corroborating_evidence": "Migration 0002 content and the user's real database."
+    },
+    {
+      "test": "modules::presets::service::tests::save_stores_user_preset",
+      "original_assertion": "list == vec![saved]",
+      "updated_assertion": "user presets == vec![saved], and list.first() == saved (newest first)",
+      "reason": "The seeded suggested preset is also listed.",
+      "corroborating_evidence": "list_includes_source ordering."
+    },
+    {
+      "test": "modules::presets::service::tests::save_rejects_invalid_config_without_insert",
+      "original_assertion": "list.is_empty() after the rejected saves",
+      "updated_assertion": "list equals its state before the rejected saves, and user presets are empty",
+      "reason": "The seeded row exists. Comparing against the starting state keeps the 'nothing inserted' guarantee.",
+      "corroborating_evidence": "The same error codes are still asserted for every case."
+    },
+    {
+      "test": "modules::presets::service::tests::start_unsaved_config_does_not_persist",
+      "original_assertion": "list.is_empty() after starting an unsaved config",
+      "updated_assertion": "list equals its state before the start, and user presets are empty",
+      "reason": "The seeded row exists; the before/after comparison keeps the guarantee.",
+      "corroborating_evidence": "The user's manual check that an unsaved 'Scratch' is not listed."
+    },
+    {
+      "test": "modules::presets::service::tests::preset_view_serializes_camel_case",
+      "original_assertion": "\"id\": 1",
+      "updated_assertion": "\"id\": saved.id",
+      "reason": "The seed takes id 1. The test checks the camelCase JSON shape, not id allocation.",
+      "corroborating_evidence": "All other fields are still asserted literally."
+    }
+  ],
+  "issues_resolved": [
+    "Q1 resolved by the user: one suggested preset, 'Classic' 25/5.",
+    "Following user feedback, an existing preset (suggested or saved) can no longer be saved again. The UI hides the Save option, and Rust rejects the save with 'preset.duplicate'.",
+    "The open observation of the Save checkbox appearing ticked on launch was resolved: the user confirmed it starts unticked.",
+    "The first 'all pass' was not backed by the database (no write after 03:13 EST). Repeating step 3 produced row 4, 'Math Session', and settled it."
+  ],
+  "remaining_risks": [
+    "The user's database contains a user-sourced duplicate of Classic (row 3, created 03:13:01 EST). It predates the duplicate rule, written at 03:16 according to the presets/service.rs modification time, so it shows as a second 'Classic' chip. It can be deleted only with the user's approval.",
+    "'Duplicate' means same name and same durations. A preset with Classic's durations but another name, such as 'Pomodoro 25/5', is allowed by design.",
+    "Presets cannot be renamed or deleted from the UI; the plan has no task for that yet.",
+    "The duplicate check reads all presets before each insert. That is fine for a handful of presets, and there is no database-level unique constraint.",
+    "Two dead_code warnings remain until P09: Timer::finish and TimerState::Ended."
+  ]
+}
