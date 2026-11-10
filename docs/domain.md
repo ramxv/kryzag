@@ -56,4 +56,5 @@ The user is the one in charge of settings his own time blocking.
 		- Yes. if it feels like to skip it, its available that possibility too.
 ### 2. History of time block system
 
-- The app will have a list of the past time block system saved + suggested ones.
+- The app will have a history of past study sessions (saved runs: name, date, focus/break, cycles, focus time, completed or not).
+- Saved and suggested time blocks are listed in the setup screen as presets to start from (decided 2026-11-10).

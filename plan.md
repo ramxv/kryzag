@@ -32,7 +32,7 @@
   - Q4 (resolved 2026-11-10 by the user): yes. A cycle whose break was skipped counts as a full focus/break cycle for completion.
   - Q5 (resolved 2026-11-10 by the user): Reset is not allowed during the 10-second transition countdown.
   - Q6: Is saving a configuration (preset) a separate user action from saving a session? Both appear in `docs/domain.md` §1 Actions.
-  - Q7: Should history also list past session runs, or only saved and suggested configurations (`docs/domain.md` §2)? P11 implements the configuration list only.
+  - Q7 (resolved 2026-11-10 by the user): History shows past study sessions (saved runs). Saved and suggested time blocks stay available as the P07 preset chips.
   - Q8: What are the colour palettes for Helios, Selene and Eos, and which theme is the default? [blocks P12-T02 final values]
   - Q9: Which controls does Zen mode hide? [P12-T03 proposes a set for approval]
   - Q10: Should a frontend unit-test runner (for example Vitest) be added? None is configured, so none is assumed.
@@ -536,25 +536,34 @@
 ## Phase P11 — History
 
 - **Status:** pending
-- **Objective:** List past saved time-block configurations alongside the suggested ones, and let the user start a session from any of them.
+- **Objective:** Show past study sessions saved in P09, newest first, so the user can look back at their studying. (Scope changed 2026-11-10 by Q7: saved and suggested time blocks are already listed and startable as the P07 preset chips.)
 - **Depends on:** P07, P09
-- **Source requirements:** `docs/domain.md` §2; `docs/architecture.md` §Backend (History).
+- **Source requirements:** `docs/domain.md` §2 (as updated for Q7); `docs/architecture.md` §Backend (History).
 - **Tasks:**
   - [ ] **P11-T01 — History query**
-    - Scope/deliverable: `modules/history/` provides a `history_list` command that returns saved and suggested configurations, newest first and labelled by source.
-    - Depends on: P07-T01
-    - Acceptance criteria: the list contains every saved and suggested configuration, ordered by `created_at` descending, each with its source.
+    - Scope/deliverable:
+      - `modules/history/` reads saved sessions (`study_sessions` + `session_intervals`) through a `history_sessions` command.
+      - Each summary has the name, start/end times, focus/break, completed cycles (break intervals), total measured focus time, and completed/incomplete status, newest first.
+    - Depends on: P09-T01
+    - Acceptance criteria:
+      - Every saved session appears, ordered by start time descending.
+      - Cycles and focus time are computed from the measured intervals.
+      - An empty history returns an empty list.
     - Unit tests to add/run:
-      - `history_lists_saved_and_suggested`
-      - `history_ordered_newest_first`
-      - `history_empty_when_no_configs`
+      - `history_lists_sessions_newest_first`
+      - `history_summarizes_cycles_and_focus_time`
+      - `history_includes_incomplete_sessions`
+      - `history_empty_when_no_sessions`
   - [ ] **P11-T02 — History UI**
-    - Scope/deliverable: a history view with a "start" action on each entry.
-    - Depends on: P11-T01, P07-T04
-    - Acceptance criteria (manual): saved configurations appear after a restart, and starting from an entry runs the timer with its durations.
+    - Scope/deliverable: a History view, opened from the idle screen, listing the summaries with local dates and an empty state, and a way back to the setup form.
+    - Depends on: P11-T01, P04-T05
+    - Acceptance criteria (manual):
+      - Saved sessions appear newest first with the correct details.
+      - Discarded sessions don't appear.
+      - Going back shows the setup form.
     - Unit tests to add/run: none possible (Q10). Manual checklist.
 - **Phase verification:** history unit tests, REG, and the manual checklist.
-- **Completion gate:** all tasks verified, Q7 confirmed, REG passes, report written.
+- **Completion gate:** all tasks verified, REG passes, report written.
 - **Report:** `reports/phases/P11.json`
 
 ## Phase P12 — Preferences: themes and Zen mode

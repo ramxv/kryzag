@@ -52,7 +52,7 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - A session counts as completed only after a full focus/break cycle.
 - Saving a session stores the time-block configuration and the session name.
 - If Kryos closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
-- Kryos exposes a history listing past saved time-block configurations alongside the suggested ones.
+- Kryos exposes a history of past saved study sessions; saved and suggested configurations are offered as presets in the setup screen.
 - The application opens in fullscreen and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
 
 ## High-Level Architecture
@@ -175,7 +175,7 @@ Rust owns timekeeping, state transitions, validation, persistence, and native de
 | **Timer** | Authoritative timer state, focus-to-countdown-to-break transitions, pause/resume/reset, and timing events. |
 | **Sessions** | Lifecycle of an active study session and its repeated cycles. |
 | **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
-| **History** | List past saved time-block configurations alongside suggested ones, and read/write recorded session outcomes. |
+| **History** | Read recorded session outcomes (saved study sessions and their intervals) and expose them for browsing. |
 | **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
 
 ### Boundaries and Dependencies
@@ -246,7 +246,7 @@ Potential initial entities:
 | `session_notes` | `session_id`, `notes_json` | Created by migration 0001 and now unused, because notes were removed from scope on 2026-11-10. It can be dropped by a later migration. |
 | `preferences` | `key`, `value` | For theme and Zen mode; typed accessors should validate values. |
 
-These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. History, per `docs/domain.md`, is the list of past saved time-block configurations plus the suggested ones.
+These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. History, per `docs/domain.md` §2, is the list of past saved study sessions.
 
 ## Desktop Behavior
 
