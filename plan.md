@@ -273,12 +273,12 @@
 
 ## Phase P04 — Timer runtime, Tauri boundary and timer UI
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P04.json`)
 - **Objective:** Run the domain timer in the app. Rust drives transitions on a monotonic clock and emits state to the frontend, and the frontend renders it and sends the user's commands.
 - **Depends on:** P01, P03
 - **Source requirements:** `docs/architecture.md` §Tauri State, §Frontend, §Boundaries and Dependencies, §Timer implementation guidance; `docs/domain.md` §1 Actions.
 - **Tasks:**
-  - [ ] **P04-T01 — Timer service with injectable clock**
+  - [x] **P04-T01 — Timer service with injectable clock**
     - Scope/deliverable: `modules/timer/service.rs` wraps the domain behind a `Mutex` in managed Tauri state. It takes a clock function so it can be tested, and it never holds the lock while emitting events.
     - Depends on: P03
     - Acceptance criteria: service methods delegate to the domain and return a serializable `TimerSnapshot` (state, remaining ms, interval kind, cycle count).
@@ -286,7 +286,7 @@
       - `service_start_returns_focus_snapshot`
       - `service_advance_uses_injected_clock`
       - `service_propagates_domain_errors`
-  - [ ] **P04-T02 — Tauri commands**
+  - [x] **P04-T02 — Tauri commands**
     - Scope/deliverable:
       - `modules/timer/commands.rs` provides thin commands: `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip_break`, `timer_continue`, `timer_end` and `timer_get_state`.
       - Register them in `generate_handler!`.
@@ -295,7 +295,7 @@
       - Every command delegates to the service and returns `Result<TimerSnapshot, AppError>`.
       - Every command is listed in `generate_handler!`.
     - Unit tests to add/run: none for the commands themselves, because they are thin wrappers whose logic is covered in P04-T01. Verify with `cargo build` and the manual flow in P04-T05.
-  - [ ] **P04-T03 — Ticker and state events**
+  - [x] **P04-T03 — Ticker and state events**
     - Scope/deliverable:
       - A background thread or async task calls `advance` on a monotonic clock (for example every 250 ms).
       - It emits a `timer://state` event when the state changes, and at least once per second while running.
@@ -304,14 +304,14 @@
       - The frontend receives state events while running and none while paused.
       - Transitions happen within one tick of their deadline.
     - Unit tests to add/run: `ticker_emits_on_transition_only_once`, run against the service with a fake clock and a recording emitter.
-  - [ ] **P04-T04 — Frontend timer API wrapper**
+  - [x] **P04-T04 — Frontend timer API wrapper**
     - Scope/deliverable: `src/modules/timer/timer.api.ts` and `timer.types.ts` provide typed `invoke` wrappers and a `timer://state` subscription.
     - Depends on: P04-T02, P01-T05
     - Acceptance criteria:
       - `bun run build` exits 0.
       - No `invoke` call appears outside `*.api.ts` or the shared wrapper.
     - Unit tests to add/run: none possible (Q10). Verify with `bun run build` and grep.
-  - [ ] **P04-T05 — Timer screen**
+  - [x] **P04-T05 — Timer screen**
     - Scope/deliverable: `src/modules/timer/timer.ts` renders the time remaining, the current interval and the controls (pause/resume, reset, skip break), plus the countdown and decision prompts. Between Rust events the display may interpolate, but each event resets it to the Rust value.
     - Depends on: P04-T03, P04-T04
     - Acceptance criteria (manual):

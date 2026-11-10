@@ -1,0 +1,152 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P04",
+  "phase_title": "Timer runtime, Tauri boundary and timer UI",
+  "status": "completed",
+  "completed_at": "2026-11-10T02:41:14-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "46d695b",
+  "summary": "Connected the domain timer to the app. TimerService (with an injectable Clock) applies overdue deadlines before each command, buffers domain effects, and builds camelCase TimerSnapshots. Eight thin Tauri commands are registered, and a 250 ms ticker thread publishes timer://state on state changes and as a ~1 s heartbeat while running. The frontend has a typed API wrapper and a timer screen with a setup form, a countdown that interpolates between Rust events, and controls that depend on the state. Changes are uncommitted on top of 46d695b.",
+  "tasks": [
+    {
+      "task_id": "P04-T01",
+      "title": "Timer service with injectable clock",
+      "status": "completed",
+      "acceptance_evidence": [
+        "TimerService<C: Clock> wraps the domain Timer. Every method calls advance(now) first and then delegates, returning a TimerUpdate with a TimerSnapshot (status, phase, remainingMs, completedCycles, completed, config) and the pending effects.",
+        "Domain and validation errors are returned as AppError (codes timer.invalid_command and config.*), and the state is unchanged.",
+        "Effects produced by a catch-up are kept when the following command is rejected (effects_kept_when_command_rejected)."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/modules/timer/domain.rs",
+        "src-tauri/src/modules/timer/mod.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::service",
+          "exit_code": 0,
+          "passed": 10,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of 'test result: ok. 13 passed; 0 failed; 0 ignored; 51 filtered out': service_start_returns_focus_snapshot, service_start_rejects_invalid_config, service_advance_uses_injected_clock, service_propagates_domain_errors, service_applies_overdue_deadline_before_command, effects_kept_when_command_rejected, continue_and_end_route_by_state, end_from_awaiting_decision_declines, snapshot_serializes_camel_case, idle_snapshot_has_nulls ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P04-T02",
+      "title": "Tauri commands",
+      "status": "completed",
+      "acceptance_evidence": [
+        "commands.rs defines timer_get_state, timer_start, timer_pause, timer_resume, timer_reset, timer_skip_break, timer_continue and timer_end. Each locks the shared service, delegates, and returns Result<TimerSnapshot, AppError>; a poisoned mutex maps to AppError::Internal.",
+        "All 8 commands are listed in generate_handler! in src-tauri/src/lib.rs, and cargo build/test exit 0.",
+        "End-to-end: the user ran the P04-T05 checklist in `bun run tauri dev`, which exercised every command through the UI, and reported that all steps pass."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "The commands are thin Tauri wrappers; their logic is unit-tested in P04-T01. Verified by compilation, handler registration, and the user's manual end-to-end run."
+    },
+    {
+      "task_id": "P04-T03",
+      "title": "Ticker and state events",
+      "status": "completed",
+      "acceptance_evidence": [
+        "spawn_ticker runs a thread that calls TimerService::tick every 250 ms and releases the lock before emitting timer://state.",
+        "tick() publishes on a status or phase change, when effects are pending, or as a heartbeat at least 1 s apart while running; it publishes nothing while paused. A transition is published once.",
+        "The user confirmed in the running app that the countdown advanced and transitions (focus → 10 s countdown → break) happened without interaction."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::service",
+          "exit_code": 0,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the same 13-test run: ticker_emits_on_transition_only_once, ticker_silent_while_paused, ticker_does_not_drop_effects_from_commands ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P04-T04",
+      "title": "Frontend timer API wrapper",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src/modules/timer/timer.types.ts mirrors TimerSnapshot. src/modules/timer/timer.api.ts wraps all 8 commands through invokeCommand and subscribes to timer://state with listen().",
+        "`bun run build` (strict tsc + vite) exit 0.",
+        "`grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts."
+      ],
+      "files_changed": [
+        "src/modules/timer/timer.types.ts",
+        "src/modules/timer/timer.api.ts"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10). Verified with strict TypeScript compilation and the import-boundary grep."
+    },
+    {
+      "task_id": "P04-T05",
+      "title": "Timer screen",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src/modules/timer/timer.ts renders a setup form, the phase label, an mm:ss clock that interpolates every 200 ms and resets to each Rust snapshot, prompts, the completed-cycle count, and only the controls valid for the state. Durations are checked on the client before calling Rust.",
+        "Agent screenshot: the app launched under `bun run tauri dev` showed the setup form with no error, so the initial timer_get_state call succeeded.",
+        "Manual checklist, run by the user in `bun run tauri dev` on 2026-11-10 with focus 0:20 and break 0:10. The user reported 'all pass' for all 8 steps: (1) countdown from 00:20, pause freezes, resume continues; (2) reset returns to 00:20; (3) focus → 'Break starts in' 00:10 → 'Break' 00:10; (4) skip break shows the continue prompt and 'Cycles completed: 1'; (5) another cycle restarts at 00:20, and pausing in the countdown shows the continue/end prompt with a frozen clock; (6) continue resumes the countdown into the break; (7) after the break, End session shows 'Session complete.'; (8) focus 0:10 with break 0:20 shows the inline error and does not start."
+      ],
+      "files_changed": [
+        "src/modules/timer/timer.ts",
+        "src/app/app.ts",
+        "src/main.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10), and the agent had no UI input tool (wtype/ydotool unavailable, /dev/uinput root-only). Verified with `bun run build`, an agent screenshot of the initial screen, and the user's manual run of the 8-step checklist."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 64,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 64 passed (3 shared::error, 11 presets::domain, 37 timer::domain, 13 timer::service); bin and doc-tests: 0 tests. The pre-phase baseline was 51."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Phase P03 left a requirement that callers apply overdue deadlines before commands. TimerService::command now calls advance(now) before every command (service_applies_overdue_deadline_before_command).",
+    "The dead_code warnings dropped from 14 to 3 now that the app uses the domain types."
+  ],
+  "remaining_risks": [
+    "After 'Session complete.' (SaveOrDiscard) there is no way to start a new session without restarting the app. Save/discard and the transition to Ended arrive in P09.",
+    "The FocusCompleted effect is produced and returned in TimerUpdate, but the command and ticker layers drop it; P05-T01 dispatches it.",
+    "3 dead_code warnings remain: Timer::finish and TimerState::Ended (P09), and TimeBlockConfig::source (P07).",
+    "The 'Focus' and 'Break' legends render above their inputs rather than inline. This is cosmetic, and theming comes in P12.",
+    "A state event can arrive after a newer command response and briefly show the older state until the next tick (≤250 ms)."
+  ]
+}
