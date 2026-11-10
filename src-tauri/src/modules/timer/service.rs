@@ -220,28 +220,22 @@ impl<C: Clock> TimerService<C> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod testing {
     use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
 
-    use serde_json::json;
+    use super::Clock;
 
-    use super::*;
-    use crate::modules::timer::domain::TRANSITION_COUNTDOWN;
-
-    const FOCUS_S: u32 = 20;
-    const BREAK_S: u32 = 10;
-    const FOCUS: Duration = Duration::from_secs(FOCUS_S as u64);
-    const BREAK: Duration = Duration::from_secs(BREAK_S as u64);
-
+    /// Clock that only moves when a test advances it.
     #[derive(Clone)]
-    struct FakeClock(Arc<Mutex<Instant>>);
+    pub(crate) struct FakeClock(Arc<Mutex<Instant>>);
 
     impl FakeClock {
-        fn new() -> Self {
+        pub(crate) fn new() -> Self {
             Self(Arc::new(Mutex::new(Instant::now())))
         }
 
-        fn advance(&self, by: Duration) {
+        pub(crate) fn advance(&self, by: Duration) {
             *self.0.lock().unwrap() += by;
         }
     }
@@ -251,6 +245,20 @@ mod tests {
             *self.0.lock().unwrap()
         }
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::testing::FakeClock;
+    use super::*;
+    use crate::modules::timer::domain::TRANSITION_COUNTDOWN;
+
+    const FOCUS_S: u32 = 20;
+    const BREAK_S: u32 = 10;
+    const FOCUS: Duration = Duration::from_secs(FOCUS_S as u64);
+    const BREAK: Duration = Duration::from_secs(BREAK_S as u64);
 
     fn started() -> (TimerService<FakeClock>, FakeClock) {
         let clock = FakeClock::new();
