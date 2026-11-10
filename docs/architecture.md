@@ -46,7 +46,13 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - Session notes are optional and may be bullet points or checklists.
 - Users can save or decline to save a time-block configuration.
 - Timer controls include pause, resume, and reset.
-- Kryos exposes suggested and saved configurations and a history of past sessions, with the exact history semantics left open below.
+- Pausing during the 10-second transition countdown asks the user whether to continue the session or end it.
+- Reset restarts the **current interval** only, not the whole session.
+- The user may skip a break.
+- A session counts as completed only after a full focus/break cycle.
+- Saving a session stores the time-block configuration, the session name, and the notes (as JSON).
+- If Kryos closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
+- Kryos exposes a history listing past saved time-block configurations alongside the suggested ones.
 - The application opens in fullscreen and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
 
 ## High-Level Architecture
@@ -169,7 +175,7 @@ Rust owns timekeeping, state transitions, validation, persistence, and native de
 | **Timer** | Authoritative timer state, focus-to-countdown-to-break transitions, pause/resume/reset, and timing events. |
 | **Sessions** | Lifecycle of an active study session, repeated cycles, and optional bullet/checklist notes. |
 | **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
-| **History** | Read/write recorded session outcomes and expose them for browsing. |
+| **History** | List past saved time-block configurations alongside suggested ones, and read/write recorded session outcomes. |
 | **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
 
 ### Boundaries and Dependencies
@@ -209,12 +215,17 @@ Focus ── focus elapsed ──► TransitionCountdown (10s)
                                      └── continue: no ──► SaveOrDiscard ──► End
 ```
 
-Pause and resume apply to timed states subject to the pending policy decisions. Reset behavior is also pending clarification; do not silently choose its meaning.
+Additional transitions:
+
+- **Pause / resume** apply to Focus and Break. Pausing during TransitionCountdown instead asks the user whether to continue the session (resume the countdown into Break) or end it (go to SaveOrDiscard).
+- **Reset** restarts the current interval (Focus or Break) from its full duration; it does not restart the session or discard completed cycles.
+- **Skip break** moves from Break directly to AwaitingDecision.
+- A session is **completed** only once at least one full focus/break cycle has finished; ending earlier records it as not completed.
 
 **Timer implementation guidance**
 
 - Use monotonic elapsed-time measurement for intervals while the process is running; do not decrement a counter and assume every tick arrives on schedule.
-- Store sufficient timestamps and state snapshots to render remaining time accurately. The policy for restoring an interrupted session after app exit remains undecided.
+- Store sufficient timestamps and state snapshots to render remaining time accurately. When the app exits during a running session, persist the last time configuration and session snapshot; on the next launch, ask the user whether to continue that session or start a new one.
 - Use Rust to determine when an interval completes and whether the next transition is allowed.
 - Emit state changes to the frontend; the frontend may update its visual countdown more often than Rust publishes events.
 - Trigger notification/sound when the focus interval completes, and make the 10-second transition explicit in state.
@@ -230,12 +241,12 @@ Potential initial entities:
 | Entity | Example fields | Notes |
 | --- | --- | --- |
 | `time_block_configs` | `id`, `name`, `focus_seconds`, `break_seconds`, `source`, `created_at` | `source` can distinguish suggested from user-defined configurations if desired. |
-| `study_sessions` | `id`, `config_id` (optional), `name_snapshot`, `focus_seconds_snapshot`, `break_seconds_snapshot`, `started_at`, `ended_at`, `status` | Snapshot configuration values so history remains accurate if a preset changes later. Exact save semantics are pending. |
+| `study_sessions` | `id`, `config_id` (optional), `name_snapshot`, `focus_seconds_snapshot`, `break_seconds_snapshot`, `started_at`, `ended_at`, `status` | Snapshot configuration values so history remains accurate if a preset changes later. Saving stores the configuration, session name, and notes. |
 | `session_intervals` | `id`, `session_id`, `kind`, `started_at`, `ended_at`, `elapsed_seconds`, `status` | Supports repeated focus/break cycles and actual recorded time. |
-| `session_notes` | `id`, `session_id`, `text`, `is_checked`, `sort_order` | For bullets/checklists; refine only as needed. |
+| `session_notes` | `session_id`, `notes_json` | Notes are saved as one JSON document (bullet or checklist items with text, checked state, and order) in a `TEXT` column. Note length is unbounded, so do not split notes into fixed-length columns or rows. |
 | `preferences` | `key`, `value` | For theme and Zen mode; typed accessors should validate values. |
 
-These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. The interpretation of “history of time block system” must be confirmed before implementation.
+These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. History, per `docs/domain.md`, is the list of past saved time-block configurations plus the suggested ones.
 
 ## Desktop Behavior
 
@@ -256,6 +267,11 @@ Suggested tests include:
 - Transition from the countdown to Break.
 - Prompt for continuation after Break completes.
 - Start a new cycle with the original durations when continuing.
+- Pausing during the transition countdown requires a continue-or-end decision.
+- Reset restarts only the current interval.
+- Skipping a break moves to the continuation prompt.
+- A session is marked completed only after a full focus/break cycle.
+- An interrupted session can be restored or replaced on next launch.
 - Handle invalid or repeated actions without corrupting state.
 - Preserve historical duration snapshots when a saved configuration changes.
 
