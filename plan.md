@@ -37,7 +37,7 @@
   - Q9: Which controls does Zen mode hide? [P12-T03 proposes a set for approval]
   - Q10: Should a frontend unit-test runner (for example Vitest) be added? None is configured, so none is assumed.
   - Q11 (resolved 2026-11-10 by the user): session notes are dropped from scope (see P08), so the question no longer applies.
-  - Q12: Is the saved "session name" the configuration name or a separate user-entered name?
+  - Q12 (resolved 2026-11-10 by the user): the session name is the "Session name" typed in the setup form; there is no separate prompt.
 
 ## Execution rules
 
@@ -459,12 +459,12 @@
 
 ## Phase P09 — Save or discard a session
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P09.json`)
 - **Objective:** When the user ends a session, ask whether to save it. Saving persists the configuration snapshot, session name, intervals and completion status. (Notes removed from scope 2026-11-10.)
 - **Depends on:** P06, P07
 - **Source requirements:** `docs/domain.md` §1 (decline → save or not; edge case "what is saved"; "completed" definition); `docs/architecture.md` §Persistence.
 - **Tasks:**
-  - [ ] **P09-T01 — Session repository**
+  - [x] **P09-T01 — Session repository**
     - Scope/deliverable:
       - `modules/sessions/repository.rs` persists `study_sessions` (snapshot fields, status) and `session_intervals` in a single transaction.
       - Interval rows record measured elapsed time, not the configured duration.
@@ -477,7 +477,7 @@
       - `save_session_round_trip`
       - `snapshot_unchanged_after_preset_edit`
       - `save_is_atomic_on_failure`
-  - [ ] **P09-T02 — Save/discard flow**
+  - [x] **P09-T02 — Save/discard flow**
     - Scope/deliverable: from SaveOrDiscard, `session_save` persists the session and moves to Ended; `session_discard` moves to Ended without writing anything.
     - Depends on: P09-T01, P03-T07
     - Acceptance criteria:
@@ -488,7 +488,7 @@
       - `save_persists_one_session`
       - `discard_persists_nothing`
       - `save_rejected_outside_save_or_discard`
-  - [ ] **P09-T03 — Save/discard UI**
+  - [x] **P09-T03 — Save/discard UI**
     - Scope/deliverable: a prompt after the user declines to continue, or ends from the countdown decision. It collects the session name if Q12 calls for a separate name.
     - Depends on: P09-T02, P04-T05
     - Acceptance criteria (manual): declining after a break shows the prompt; Save and Discard each give their documented result, which you can confirm by inspecting the database or the P11 view.

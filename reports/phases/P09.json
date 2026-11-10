@@ -1,0 +1,159 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P09",
+  "phase_title": "Save or discard a session",
+  "status": "completed",
+  "completed_at": "2026-11-10T12:15:30-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "3f9662e",
+  "summary": "When a session ends, the user can save it to history or discard it. The timer domain now keeps an interval log of focus and break intervals, with measured elapsed time that excludes pauses and discards time before a reset. TimerService records the preset id and a monotonic/wall-clock anchor, builds a SessionRecord, and returns to a fresh idle timer after saving or discarding. sessions/repository.rs saves study_sessions and session_intervals in one transaction, and the session_save/session_discard commands drive the flow. The UI shows a Save session / Discard prompt and a short notice afterwards. User decisions: Q12 (the session name is the setup form's name) and reset discarding time already spent. Changes are uncommitted on top of 3f9662e.",
+  "tasks": [
+    {
+      "task_id": "P09-T01",
+      "title": "Session repository",
+      "status": "completed",
+      "acceptance_evidence": [
+        "repository::save inserts the study_sessions row (config_id, name/focus/break snapshots, UTC started_at/ended_at, status completed|incomplete) and every session_intervals row (kind, UTC started/ended, measured elapsed_seconds, status completed|skipped) inside one transaction.",
+        "save_session_round_trip reads back an identical record. snapshot_unchanged_after_preset_edit updates the preset's name and durations, and the saved snapshot stays the same. deleting_the_preset_keeps_the_session confirms ON DELETE SET NULL. save_is_atomic_on_failure uses a trigger that aborts the second interval insert, and afterwards study_sessions and session_intervals both hold 0 rows.",
+        "Interval rows store measured time, not configured duration. The domain tests cover pause exclusion, skipped-break partial time and reset; a deliberate-bug check that removed pause accounting made 3 tests fail, and the source was then restored byte-for-byte."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/sessions/repository.rs",
+        "src-tauri/src/modules/sessions/mod.rs",
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml sessions",
+          "exit_code": 0,
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 13 passed; 0 failed; 0 ignored; 108 filtered out'. Repository tests: save_session_round_trip, incomplete_session_saved_with_incomplete_status, snapshot_unchanged_after_preset_edit, deleting_the_preset_keeps_the_session, save_is_atomic_on_failure, get_missing_session_is_not_found ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::domain",
+          "exit_code": 0,
+          "passed": 45,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 45 passed'. Interval-log tests: interval_log_records_completed_focus_and_break, pauses_are_excluded_from_measured_time, skipped_break_records_partial_time, skipping_a_paused_break_does_not_count_the_pause, reset_discards_time_already_spent, reset_while_paused_discards_time_and_stays_paused, continue_starts_a_new_focus_interval, late_advance_records_intervals_at_their_deadlines ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P09-T02",
+      "title": "Save/discard flow",
+      "status": "completed",
+      "acceptance_evidence": [
+        "sessions::service::save_session builds TimerService::session_record (allowed only in SaveOrDiscard), saves it, then finish_session moves to Ended and resets to a fresh idle timer. discard_session finishes without writing. If saving fails, the timer stays in SaveOrDiscard.",
+        "save_persists_one_session runs one full cycle with a 5 s pause in focus and then saves. It finds exactly 1 session, with status 'completed' taken from the domain, started_at 2026-11-10T08:00:00Z and ended_at 08:00:45Z from the fake wall clock, and intervals focus 20 s (00→25) and break 10 s (35→45).",
+        "discard_persists_nothing leaves 0 rows. save_rejected_outside_save_or_discard: save while idle or running, and discard while running, return 'timer.invalid_command' and write nothing.",
+        "Extra tests: an incomplete session is saved as 'incomplete'; a session started from a preset keeps config_id; a failed save keeps the choice open; a new session can start after saving.",
+        "session_save and session_discard are registered in generate_handler!. timer_start_preset now calls TimerService::start_preset, so preset sessions record config_id.",
+        "The build has no warnings: the earlier dead_code warnings for TimerState::Ended and Timer::finish are gone."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/sessions/service.rs",
+        "src-tauri/src/modules/sessions/commands.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/modules/timer/commands.rs",
+        "src-tauri/src/modules/timer/domain.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml sessions",
+          "exit_code": 0,
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same run as P09-T01. Service tests: save_persists_one_session, incomplete_session_is_saved_as_incomplete, session_started_from_preset_keeps_its_id, discard_persists_nothing, save_rejected_outside_save_or_discard, failed_save_keeps_the_choice_open, a_new_session_can_start_after_saving ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer::service",
+          "exit_code": 0,
+          "passed": 13,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 13 passed'. Existing service tests still pass with the new FakeClock wall time and the skip_break(now) signature."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P09-T03",
+      "title": "Save/discard UI",
+      "status": "completed",
+      "acceptance_evidence": [
+        "timer.ts shows 'Session complete. Save it to your history?' or 'Session ended before a full cycle. Save it anyway?' with Save session and Discard in SaveOrDiscard. Afterwards the setup form returns with a 'Session saved.' or 'Session discarded.' notice. The wrappers in src/modules/sessions/session.api.ts call invokeCommand only.",
+        "`bun run build` exit 0, and the import-boundary grep lists only src/shared/utils/invoke.ts.",
+        "Manual run by the user in `bun run tauri dev`. Read-only database query: session 1 'Math Session' (config_id 4, 20/10) is 'completed', with a focus interval of 20 s completed (17:03:42→17:04:02Z) and a break of 8 s skipped (17:04:12→17:04:21Z), and it ended at 17:04:25Z. Session 2 'Work Session' (config_id NULL, 10/5) is 'incomplete', with one focus of 10 s and an end at 17:05:33Z, 5 s into the countdown. This matches the completion rules, including Q4 (a skipped break completes the cycle).",
+        "Discard: the user reported 'discard works'. A discard leaves no database trace, so the agent cannot confirm it from data; discard_persists_nothing covers it at the unit level."
+      ],
+      "files_changed": [
+        "src/modules/sessions/session.api.ts",
+        "src/modules/timer/timer.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10), and the agent has no UI input. Verified with `bun run build`, the import-boundary grep, the user's manual run, and a read-only inspection of the saved rows."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 121,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 121 passed (100 before this phase); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [
+    {
+      "test": "modules::timer::domain::tests::* (6 call sites, including the P03-T08 table test)",
+      "original_assertion": "timer.skip_break()",
+      "updated_assertion": "timer.skip_break(<instant>), with the same expected states and results",
+      "reason": "skip_break now takes `now` so a skipped break records its measured elapsed time. Only the call signature changed; every assertion is the same.",
+      "corroborating_evidence": "All 37 original P03 domain tests still pass unchanged apart from the argument."
+    },
+    {
+      "test": "modules::timer::domain::tests::reset_keeps_time_already_spent → reset_discards_time_already_spent",
+      "original_assertion": "elapsed == 600 s + FOCUS (time before the reset counted)",
+      "updated_assertion": "elapsed == FOCUS, and started_at == the reset instant",
+      "reason": "The first version encoded the agent's assumption. The user then decided that a reset throws away the time already spent ('throw it away').",
+      "corroborating_evidence": "New reset_while_paused_discards_time_and_stays_paused; docs/architecture.md Timer State Machine now states the rule."
+    }
+  ],
+  "issues_resolved": [
+    "Q12 resolved by the user: the session name is the setup form's 'Session name'.",
+    "Reset rule decided by the user: time spent before a reset is discarded. Recorded in plan.md and docs/architecture.md.",
+    "There is now a way back to the setup screen after a session ends (a P04 risk): save or discard returns the timer to idle.",
+    "The FocusCompleted/Ended dead-code warnings carried since P04 are gone."
+  ],
+  "remaining_risks": [
+    "The user's manual sessions did not use Reset, so the new reset rule is verified by unit tests only. The UI did not change for it.",
+    "elapsed_seconds and the interval timestamps are each rounded down to whole seconds, so they can differ by up to 1 s; for example, the skipped break shows 8 s elapsed with timestamps 9 s apart.",
+    "session_save holds the timer lock while the database transaction runs. That is brief for one session, but it blocks the ticker during the write.",
+    "Saved sessions are not shown anywhere in the UI yet. The plan's history (P11) lists presets, not sessions, per docs/domain.md.",
+    "If the app closes during the save-or-discard prompt, the session is lost; recovery is P10."
+  ]
+}
