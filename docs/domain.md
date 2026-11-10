@@ -34,8 +34,7 @@ The user is the one in charge of settings his own time blocking.
 			- Once the `brake block` time is done, the app will ask the user if he want to continue with the time block system.
 				- if yes, then create another session with the same time configuration from the original session.
 				- if not, ask the user to save the session or not.
-		- Optional task note taking for the time block.
-			- The task note section is going to be bullet points or checklist.
+		- Task note taking was removed from scope on 2026-11-10 (not worth it for a minimal app).
 	- Actions:
 		- Save the time block system configuration.
 		- Do not save the time block system configuration.
@@ -48,7 +47,7 @@ The user is the one in charge of settings his own time blocking.
 	- Does Reset restart the current interval or the entire session?
 		- Restart the current interval.
 	- What exactly is saved when the user chooses Save?
-		- It's saved: the time block configuration, the notes created in json format, the session name.
+		- It's saved: the time block configuration and the session name.
 	- Does a session need to finish an entire focus/break cycle to count as completed?
 		- Yes.
 	- What happens when Kryos is closed during a running session?

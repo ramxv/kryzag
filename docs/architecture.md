@@ -29,7 +29,7 @@ Use distinct names for three different things:
 | Concept | Meaning |
 | --- | --- |
 | **Time-block configuration (preset)** | A reusable name and focus/break duration pair, either suggested by Kryos or created by the user. |
-| **Study session** | One execution of a selected configuration. It can contain repeated focus/break cycles and optional task notes. |
+| **Study session** | One execution of a selected configuration. It can contain repeated focus/break cycles. |
 | **Interval** | A single focus or break segment within a study session. |
 
 For example, a user saves a configuration named **Math Study** with a 50-minute focus interval and a 10-minute break interval. A study session started from that configuration may include multiple focus/break cycles. The session's actual runtime and completion outcome are different from the reusable configuration.
@@ -43,14 +43,14 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - When a break finishes, Kryos asks whether the user wants to continue.
 - Continuing starts another cycle with the original focus/break durations.
 - Declining prompts the user to save or discard the session.
-- Session notes are optional and may be bullet points or checklists.
+- Session notes are out of scope (removed 2026-11-10).
 - Users can save or decline to save a time-block configuration.
 - Timer controls include pause, resume, and reset.
 - Pausing during the 10-second transition countdown asks the user whether to continue the session or end it.
 - Reset restarts the **current interval** only, not the whole session.
 - The user may skip a break.
 - A session counts as completed only after a full focus/break cycle.
-- Saving a session stores the time-block configuration, the session name, and the notes (as JSON).
+- Saving a session stores the time-block configuration and the session name.
 - If Kryos closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
 - Kryos exposes a history listing past saved time-block configurations alongside the suggested ones.
 - The application opens in fullscreen and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
@@ -141,7 +141,7 @@ Add `repository.rs` only to modules that actually persist data. Small modules ma
 
 ## Frontend
 
-The frontend is responsible for displaying the timer, choosing configurations, managing note interactions, selecting themes and Zen mode, and communicating user actions to Rust.
+The frontend is responsible for displaying the timer, choosing configurations, selecting themes and Zen mode, and communicating user actions to Rust.
 
 **Responsibilities**
 
@@ -173,7 +173,7 @@ Rust owns timekeeping, state transitions, validation, persistence, and native de
 | Module | Primary responsibility |
 | --- | --- |
 | **Timer** | Authoritative timer state, focus-to-countdown-to-break transitions, pause/resume/reset, and timing events. |
-| **Sessions** | Lifecycle of an active study session, repeated cycles, and optional bullet/checklist notes. |
+| **Sessions** | Lifecycle of an active study session and its repeated cycles. |
 | **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
 | **History** | List past saved time-block configurations alongside suggested ones, and read/write recorded session outcomes. |
 | **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
@@ -243,7 +243,7 @@ Potential initial entities:
 | `time_block_configs` | `id`, `name`, `focus_seconds`, `break_seconds`, `source`, `created_at` | `source` can distinguish suggested from user-defined configurations if desired. |
 | `study_sessions` | `id`, `config_id` (optional), `name_snapshot`, `focus_seconds_snapshot`, `break_seconds_snapshot`, `started_at`, `ended_at`, `status` | Snapshot configuration values so history remains accurate if a preset changes later. Saving stores the configuration, session name, and notes. |
 | `session_intervals` | `id`, `session_id`, `kind`, `started_at`, `ended_at`, `elapsed_seconds`, `status` | Supports repeated focus/break cycles and actual recorded time. |
-| `session_notes` | `session_id`, `notes_json` | Notes are saved as one JSON document (bullet or checklist items with text, checked state, and order) in a `TEXT` column. Note length is unbounded, so do not split notes into fixed-length columns or rows. |
+| `session_notes` | `session_id`, `notes_json` | Created by migration 0001 and now unused, because notes were removed from scope on 2026-11-10. It can be dropped by a later migration. |
 | `preferences` | `key`, `value` | For theme and Zen mode; typed accessors should validate values. |
 
 These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. History, per `docs/domain.md`, is the list of past saved time-block configurations plus the suggested ones.
@@ -279,6 +279,6 @@ Use mocked time or explicit timestamps in timer tests rather than real sleeps. F
 
 ## Evolution Guidelines
 
-Start with a small, working vertical slice: configure a focus/break pair, run the timer, transition between phases, and display the result. Add persistence, notes, history, and preferences incrementally.
+Start with a small, working vertical slice: configure a focus/break pair, run the timer, transition between phases, and display the result. Add persistence, history, and preferences incrementally.
 
 Introduce additional files, layers, or modules only when responsibility or complexity makes the split helpful. The goal is a **modular monolith with clear ownership**, not a distributed architecture recreated inside one process.

@@ -17,7 +17,7 @@
   - D1: `docs/domain.md` §0 says the app always opens fullscreen. `src-tauri/tauri.conf.json` defines an 800×600 window titled "kryos" with no fullscreen flag.
   - D2: `docs/architecture.md` §Testing Strategy describes frontend tests, but `AGENTS.md` states that no frontend test runner is configured. Frontend tasks are therefore verified with `bun run build` plus documented manual checks, and those are never called unit tests.
   - D3: `docs/domain.md` uses "brake block" for the break interval. This plan uses "break", following `docs/architecture.md` §Domain Concepts.
-  - D4: `docs/domain.md` §1 attaches notes to the "time block". `docs/architecture.md` attaches them to the study session. This plan follows the architecture: notes belong to a session and are saved with it (see Q11).
+  - D4: `docs/domain.md` §1 attaches notes to the "time block". `docs/architecture.md` attaches them to the study session. This plan follows the architecture: notes belong to a session and are saved with it (see Q11). (Moot since 2026-11-10: notes were removed from scope; see P08.)
   - D5 (resolved 2026-11-10): `bun` was not installed when this plan was written. Bun 1.4.4 is now installed at `~/.bun/bin`.
 - **Assumptions:**
   - A1: Persistence uses `rusqlite` (bundled SQLite) inside Rust. `docs/architecture.md` requires Rust to own persistence and keeps the frontend away from storage. `tauri-plugin-sql` would expose SQL to the webview, so it is not used.
@@ -36,12 +36,12 @@
   - Q8: What are the colour palettes for Helios, Selene and Eos, and which theme is the default? [blocks P12-T02 final values]
   - Q9: Which controls does Zen mode hide? [P12-T03 proposes a set for approval]
   - Q10: Should a frontend unit-test runner (for example Vitest) be added? None is configured, so none is assumed.
-  - Q11: Do notes belong to the session or to the time-block configuration (D4)?
+  - Q11 (resolved 2026-11-10 by the user): session notes are dropped from scope (see P08), so the question no longer applies.
   - Q12: Is the saved "session name" the configuration name or a separate user-entered name?
 
 ## Execution rules
 
-- Status values: `pending`, `in_progress`, `blocked` or `completed`.
+- Status values: `pending`, `in_progress`, `blocked`, `completed` or `removed` (dropped from scope by the user; never reported as completed).
 - Tasks need objective acceptance evidence and the task-specific unit tests that apply to them.
 - Never modify valid tests just to make them pass; see the `phase-execution` skill.
 - A phase closes only after its regression checks pass and its JSON completion report is written.
@@ -447,59 +447,27 @@
 
 ## Phase P08 — Session notes (bullets/checklist)
 
-- **Status:** pending
-- **Objective:** Let users take optional bullet or checklist notes during a session, kept as one JSON document.
-- **Depends on:** P04
-- **Source requirements:** `docs/domain.md` §1 (optional task note taking); `docs/architecture.md` §Persistence (`session_notes.notes_json`).
-- **Tasks:**
-  - [ ] **P08-T01 — Notes domain and JSON format**
-    - Scope/deliverable:
-      - `modules/sessions/notes.rs` defines `NoteItem { text, kind: bullet|checklist, checked, order }`.
-      - Notes serialize to and from a versioned JSON document.
-    - Depends on: P01-T03
-    - Acceptance criteria:
-      - Round-trip preserves order, kind and checked state.
-      - Long text is preserved.
-      - Malformed JSON produces a validation error.
-      - A bullet can't be checked.
-    - Unit tests to add/run:
-      - `notes_round_trip_preserves_order_and_state`
-      - `long_note_text_preserved`
-      - `malformed_notes_json_rejected`
-      - `bullet_cannot_be_checked`
-      - `empty_notes_serialize_to_empty_list`
-  - [ ] **P08-T02 — Notes in the active session and commands**
-    - Scope/deliverable: the active session holds its notes, and commands add, edit, toggle, reorder and remove items.
-    - Depends on: P08-T01, P04-T01
-    - Acceptance criteria:
-      - Each operation updates the session notes.
-      - Operations on a missing item id return not-found.
-      - Notes survive pause and resume.
-    - Unit tests to add/run:
-      - `add_edit_toggle_remove_note`
-      - `toggle_missing_note_not_found`
-      - `notes_survive_pause_resume`
-  - [ ] **P08-T03 — Notes UI**
-    - Scope/deliverable: `src/modules/sessions/` provides a non-distracting notes panel on the timer screen with bullet and checklist items.
-    - Depends on: P08-T02, P04-T05
-    - Acceptance criteria (manual): items can be added, checked, edited and removed during a running timer without interrupting it.
-    - Unit tests to add/run: none possible (Q10). Verify with `bun run build` and a manual checklist.
-- **Phase verification:** notes unit tests, REG, and the manual checklist.
-- **Completion gate:** all tasks verified, Q11 confirmed or the assumption accepted, REG passes, report written.
-- **Report:** `reports/phases/P08.json`
+- **Status:** removed (2026-11-10, user decision: "Let just remove all the note taking section. I dont find it worth it.")
+- **What happened:**
+  - P08-T01 to T03 were implemented and unit-tested (114 tests) but never committed.
+  - At the user's request, all notes code was deleted before any manual check or report: `sessions/notes.rs`, `sessions/service.rs`, `sessions/commands.rs`, the 6 `notes_*` commands, `src/modules/sessions/`, and the notes styles.
+- **Follow-ups:**
+  - The `session_notes` table from migration 0001 (P06) still exists, unused and empty.
+  - Dropping it needs a new migration, which waits for the user's approval.
+  - P09 and P10 no longer include notes.
 
 ## Phase P09 — Save or discard a session
 
 - **Status:** pending
-- **Objective:** When the user ends a session, ask whether to save it. Saving persists the configuration snapshot, session name, notes JSON, intervals and completion status.
-- **Depends on:** P06, P07, P08
+- **Objective:** When the user ends a session, ask whether to save it. Saving persists the configuration snapshot, session name, intervals and completion status. (Notes removed from scope 2026-11-10.)
+- **Depends on:** P06, P07
 - **Source requirements:** `docs/domain.md` §1 (decline → save or not; edge case "what is saved"; "completed" definition); `docs/architecture.md` §Persistence.
 - **Tasks:**
   - [ ] **P09-T01 — Session repository**
     - Scope/deliverable:
-      - `modules/sessions/repository.rs` persists `study_sessions` (snapshot fields, status), `session_intervals` and `session_notes` in a single transaction.
+      - `modules/sessions/repository.rs` persists `study_sessions` (snapshot fields, status) and `session_intervals` in a single transaction.
       - Interval rows record measured elapsed time, not the configured duration.
-    - Depends on: P06-T02, P08-T01
+    - Depends on: P06-T02
     - Acceptance criteria:
       - A saved session round-trips.
       - Editing the source preset afterwards doesn't change the saved snapshot.
@@ -536,7 +504,7 @@
 - **Source requirements:** `docs/domain.md` §1 edge case "closed during a running session"; `docs/architecture.md` §Timer implementation guidance.
 - **Tasks:**
   - [ ] **P10-T01 — Active-session snapshot persistence**
-    - Scope/deliverable: persist a snapshot (configuration, state, remaining time, cycles, notes) on every state change and on window close. Wall-clock timestamps are used only for restoring after a restart.
+    - Scope/deliverable: persist a snapshot (configuration, state, remaining time, cycles) on every state change and on window close. Wall-clock timestamps are used only for restoring after a restart.
     - Depends on: P09-T01
     - Acceptance criteria:
       - After every transition, the stored snapshot equals the in-memory state.
