@@ -129,6 +129,25 @@ mod tests {
     }
 
     #[test]
+    fn snapshot_cleared_after_save_or_discard() {
+        use crate::modules::timer::service::Persist;
+
+        for save in [true, false] {
+            let (mut timer, _clock) = ended_full_cycle();
+            let mut connection = open_in_memory();
+            assert!(matches!(timer.persistence(), Some(Persist::Save(_))));
+
+            if save {
+                save_session(&mut timer, &mut connection).unwrap();
+            } else {
+                discard_session(&mut timer).unwrap();
+            }
+
+            assert_eq!(timer.persistence(), Some(Persist::Clear), "save = {save}");
+        }
+    }
+
+    #[test]
     fn discard_persists_nothing() {
         let (mut timer, _clock) = ended_full_cycle();
         let connection = open_in_memory();

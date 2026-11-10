@@ -24,6 +24,11 @@ pub fn run() {
             timer::spawn_ticker(app.handle().clone());
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                timer::persist_active_session(window.app_handle());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             timer::timer_get_state,
             timer::timer_start,
@@ -34,6 +39,9 @@ pub fn run() {
             timer::timer_skip_break,
             timer::timer_continue,
             timer::timer_end,
+            timer::active_session_pending,
+            timer::active_session_resume,
+            timer::active_session_discard,
             presets::presets_list,
             presets::presets_save,
             sessions::session_save,

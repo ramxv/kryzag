@@ -9,7 +9,11 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::effects::{self, FocusAlert};
-use super::service::{STATE_EVENT, SystemClock, TimerService, TimerSnapshot, TimerUpdate};
+use super::repository;
+use super::service::{
+    PendingSession, Persist, STATE_EVENT, SystemClock, TimerService, TimerSnapshot, TimerStatus,
+    TimerUpdate,
+};
 use crate::infrastructure::database::Database;
 use crate::infrastructure::{audio, notifications};
 use crate::modules::presets::service as presets;
@@ -69,8 +73,8 @@ pub fn spawn_ticker(app: AppHandle) {
         loop {
             thread::sleep(TICK_INTERVAL);
             let shared = app.state::<SharedTimer>();
-            let update = match shared.lock() {
-                Ok(mut service) => service.tick(),
+            let (update, persist) = match shared.lock() {
+                Ok(mut service) => (service.tick(), service.persistence()),
                 Err(error) => {
                     log::error!("timer ticker stopped: {error}");
                     return;
@@ -82,8 +86,76 @@ pub fn spawn_ticker(app: AppHandle) {
                     log::error!("failed to emit {STATE_EVENT}: {error}");
                 }
             }
+            if let Some(persist) = persist {
+                write_active_session(&app, persist);
+            }
         }
     });
+}
+
+/// Stores or clears the session in progress. Failures are logged; the timer
+/// keeps running either way.
+fn write_active_session(app: &AppHandle, persist: Persist) {
+    let database = app.state::<Database>();
+    let result = database.connection().and_then(|connection| match &persist {
+        Persist::Save(session) => repository::save(&connection, session),
+        Persist::Clear => repository::clear(&connection),
+    });
+    if let Err(error) = result {
+        log::error!("could not persist the active session: {error}");
+    }
+}
+
+/// Persists the current session immediately, e.g. when the window closes.
+pub fn persist_active_session(app: &AppHandle) {
+    let persist = match app.state::<SharedTimer>().lock() {
+        Ok(mut service) => service.persist_now(),
+        Err(error) => {
+            log::error!("could not read the timer to persist it: {error}");
+            return;
+        }
+    };
+    write_active_session(app, persist);
+}
+
+/// The interrupted session waiting to be resumed, if any. Only offered while
+/// the timer is idle (at launch).
+#[tauri::command]
+pub fn active_session_pending(
+    shared: State<'_, SharedTimer>,
+    database: State<'_, Database>,
+) -> Result<Option<PendingSession>, AppError> {
+    let idle = {
+        let mut service = shared.lock().map_err(AppError::internal)?;
+        service.state().snapshot.status == TimerStatus::Idle
+    };
+    if !idle {
+        return Ok(None);
+    }
+    let stored = repository::load(&*database.connection()?)?;
+    Ok(stored.as_ref().map(PendingSession::from))
+}
+
+/// "Continue last session": restores it paused with its stored remaining time.
+#[tauri::command]
+pub fn active_session_resume(
+    shared: State<'_, SharedTimer>,
+    database: State<'_, Database>,
+) -> Result<TimerSnapshot, AppError> {
+    let stored = repository::load(&*database.connection()?)?.ok_or_else(|| {
+        AppError::not_found(
+            "active_session.not_found",
+            "There is no previous session to continue.",
+        )
+    })?;
+    let mut service = shared.lock().map_err(AppError::internal)?;
+    service.restore(stored).map(|update| update.snapshot)
+}
+
+/// "Start new": forgets the interrupted session.
+#[tauri::command]
+pub fn active_session_discard(database: State<'_, Database>) -> Result<(), AppError> {
+    repository::clear(&*database.connection()?)
 }
 
 fn with_service(

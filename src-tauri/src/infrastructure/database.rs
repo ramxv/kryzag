@@ -14,6 +14,7 @@ use crate::shared::error::AppError;
 const MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_initial.sql"),
     include_str!("migrations/0002_suggested_presets.sql"),
+    include_str!("migrations/0003_active_session.sql"),
 ];
 
 /// The application's database, shared through Tauri managed state.
@@ -218,6 +219,7 @@ mod tests {
         assert_eq!(
             tables(&connection),
             vec![
+                "active_session",
                 "preferences",
                 "session_intervals",
                 "session_notes",

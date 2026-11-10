@@ -52,13 +52,15 @@ pub enum TimerState {
 }
 
 /// A focus or break interval that has ended, as recorded for history.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum IntervalKind {
     Focus,
     Break,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum IntervalOutcome {
     /// Ran until its deadline.
     Completed,
@@ -84,6 +86,32 @@ struct ActiveInterval {
     started_at: Instant,
     elapsed: Duration,
     running_since: Option<Instant>,
+}
+
+/// Where an interrupted session stands, enough to rebuild it after a restart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ResumePhase {
+    Focus,
+    Break,
+    /// The transition countdown, running or paused for a decision.
+    Countdown,
+    AwaitingDecision,
+    SaveOrDiscard,
+}
+
+/// A point a session can be resumed from (see [`Timer::resume_point`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResumePoint {
+    pub config: TimeBlockConfig,
+    pub phase: ResumePhase,
+    /// Time left in the focus, break or countdown; zero otherwise.
+    pub remaining: Duration,
+    pub completed_cycles: u32,
+    /// Measured time already spent in the current focus or break.
+    pub active_elapsed: Duration,
+    /// When the current focus or break started.
+    pub active_started_at: Option<Instant>,
 }
 
 /// Side effects the domain asks the application to perform.
@@ -142,6 +170,81 @@ impl Timer {
             completed_cycles: 0,
             intervals: Vec::new(),
             active: None,
+        }
+    }
+
+    /// Where the session stands at `now`, or `None` when there is no session
+    /// to resume (idle or ended).
+    pub fn resume_point(&self, now: Instant) -> Option<ResumePoint> {
+        let (phase, remaining) = match self.state {
+            TimerState::Idle | TimerState::Ended => return None,
+            TimerState::Running { phase, ends_at } => {
+                (resume_phase(phase), ends_at.saturating_duration_since(now))
+            }
+            TimerState::Paused { phase, remaining } => (resume_phase(phase), remaining),
+            TimerState::CountdownPausedDecision { remaining } => {
+                (ResumePhase::Countdown, remaining)
+            }
+            TimerState::AwaitingDecision => (ResumePhase::AwaitingDecision, Duration::ZERO),
+            TimerState::SaveOrDiscard => (ResumePhase::SaveOrDiscard, Duration::ZERO),
+        };
+        let active_elapsed = self.active.map_or(Duration::ZERO, |active| {
+            active.elapsed
+                + active
+                    .running_since
+                    .map_or(Duration::ZERO, |since| now.saturating_duration_since(since))
+        });
+        Some(ResumePoint {
+            config: self.config.clone()?,
+            phase,
+            remaining,
+            completed_cycles: self.completed_cycles,
+            active_elapsed,
+            active_started_at: self.active.map(|active| active.started_at),
+        })
+    }
+
+    /// Rebuilds a session from a resume point. Focus and break come back
+    /// paused, and a countdown comes back as the continue-or-end decision, so
+    /// nothing runs until the user acts. The interval log starts empty; earlier
+    /// intervals are kept by the caller.
+    pub fn restored(point: ResumePoint, now: Instant) -> Self {
+        let interval = |kind| ActiveInterval {
+            kind,
+            started_at: now,
+            elapsed: point.active_elapsed,
+            running_since: None,
+        };
+        let (state, active) = match point.phase {
+            ResumePhase::Focus => (
+                TimerState::Paused {
+                    phase: Phase::Focus,
+                    remaining: point.remaining,
+                },
+                Some(interval(IntervalKind::Focus)),
+            ),
+            ResumePhase::Break => (
+                TimerState::Paused {
+                    phase: Phase::Break,
+                    remaining: point.remaining,
+                },
+                Some(interval(IntervalKind::Break)),
+            ),
+            ResumePhase::Countdown => (
+                TimerState::CountdownPausedDecision {
+                    remaining: point.remaining,
+                },
+                None,
+            ),
+            ResumePhase::AwaitingDecision => (TimerState::AwaitingDecision, None),
+            ResumePhase::SaveOrDiscard => (TimerState::SaveOrDiscard, None),
+        };
+        Self {
+            config: Some(point.config),
+            state,
+            completed_cycles: point.completed_cycles,
+            intervals: Vec::new(),
+            active,
         }
     }
 
@@ -432,6 +535,14 @@ impl Timer {
 
     fn break_duration(&self) -> Duration {
         Duration::from_secs(u64::from(self.started_config().break_seconds()))
+    }
+}
+
+fn resume_phase(phase: Phase) -> ResumePhase {
+    match phase {
+        Phase::Focus => ResumePhase::Focus,
+        Phase::Break => ResumePhase::Break,
+        Phase::TransitionCountdown => ResumePhase::Countdown,
     }
 }
 
@@ -1350,6 +1461,97 @@ mod tests {
                 (IntervalKind::Break, BREAK, IntervalOutcome::Completed),
             ]
         );
+    }
+
+    // P10 — resume points
+
+    #[test]
+    fn idle_and_ended_have_no_resume_point() {
+        let t0 = Instant::now();
+        assert_eq!(Timer::new().resume_point(t0), None);
+
+        let mut ended = awaiting_decision(t0);
+        ended.decline().unwrap();
+        ended.finish().unwrap();
+        assert_eq!(ended.resume_point(t0), None);
+    }
+
+    #[test]
+    fn running_focus_resumes_paused_with_remaining_and_spent_time() {
+        let t0 = Instant::now();
+        let timer = started(t0);
+        let now = t0 + 600 * SEC;
+
+        let point = timer.resume_point(now).unwrap();
+        assert_eq!(point.phase, ResumePhase::Focus);
+        assert_eq!(point.remaining, FOCUS - 600 * SEC);
+        assert_eq!(point.active_elapsed, 600 * SEC);
+        assert_eq!(point.active_started_at, Some(t0));
+
+        let later = Instant::now() + 7200 * SEC;
+        let mut restored = Timer::restored(point, later);
+        assert_eq!(
+            restored.state(),
+            &TimerState::Paused {
+                phase: Phase::Focus,
+                remaining: FOCUS - 600 * SEC
+            }
+        );
+        // Nothing runs until the user resumes.
+        assert!(restored.advance(later + FOCUS).is_empty());
+
+        restored.resume(later + FOCUS).unwrap();
+        let effects = restored.advance(later + FOCUS + FOCUS - 600 * SEC);
+        assert_eq!(effects, vec![TimerEffect::FocusCompleted]);
+        // The interval keeps the 600s spent before the restart.
+        assert_eq!(restored.intervals()[0].elapsed, FOCUS);
+    }
+
+    #[test]
+    fn paused_break_resumes_paused() {
+        let t0 = Instant::now();
+        let mut timer = in_break(t0);
+        timer.pause(break_start(t0) + 60 * SEC).unwrap();
+
+        let point = timer.resume_point(break_start(t0) + 900 * SEC).unwrap();
+
+        assert_eq!(point.phase, ResumePhase::Break);
+        assert_eq!(point.remaining, BREAK - 60 * SEC);
+        assert_eq!(point.active_elapsed, 60 * SEC);
+        assert_eq!(point.completed_cycles, 0);
+    }
+
+    #[test]
+    fn running_countdown_resumes_as_decision() {
+        let t0 = Instant::now();
+        let timer = in_countdown(t0);
+
+        let point = timer.resume_point(t0 + FOCUS + 3 * SEC).unwrap();
+        let restored = Timer::restored(point, Instant::now());
+
+        assert_eq!(
+            restored.state(),
+            &TimerState::CountdownPausedDecision { remaining: 7 * SEC }
+        );
+    }
+
+    #[test]
+    fn decision_states_resume_as_is() {
+        let t0 = Instant::now();
+        let awaiting = awaiting_decision(t0);
+        let mut deciding = awaiting.clone();
+        deciding.decline().unwrap();
+
+        for (timer, expected) in [
+            (awaiting, TimerState::AwaitingDecision),
+            (deciding, TimerState::SaveOrDiscard),
+        ] {
+            let point = timer.resume_point(t0).unwrap();
+            assert_eq!(point.completed_cycles, 1);
+            let restored = Timer::restored(point, Instant::now());
+            assert_eq!(restored.state(), &expected);
+            assert!(restored.is_completed());
+        }
     }
 
     #[test]

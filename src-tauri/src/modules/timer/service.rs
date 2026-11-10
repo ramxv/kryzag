@@ -3,10 +3,11 @@
 
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::domain::{
-    IntervalKind, IntervalOutcome, Phase, Timer, TimerEffect, TimerError, TimerState,
+    IntervalKind, IntervalOutcome, Phase, ResumePhase, ResumePoint, Timer, TimerEffect, TimerError,
+    TimerState,
 };
 use crate::modules::presets::domain::{ConfigSource, TimeBlockConfig};
 use crate::shared::error::AppError;
@@ -17,6 +18,13 @@ pub const STATE_EVENT: &str = "timer://state";
 
 /// While a phase is running, publish at least this often.
 const HEARTBEAT: Duration = Duration::from_secs(1);
+
+/// While a phase is running, persist the active session at least this often,
+/// so a crash loses at most this much progress.
+const PERSIST_INTERVAL: Duration = Duration::from_secs(15);
+
+/// Version of the stored [`ActiveSession`] document.
+const ACTIVE_SESSION_VERSION: u32 = 1;
 
 /// Time source. A trait so tests can control time without sleeping.
 /// `now` is monotonic and drives the timer; `wall_now` is only used to stamp
@@ -52,7 +60,8 @@ pub struct SessionRecord {
     pub intervals: Vec<IntervalRow>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct IntervalRow {
     pub kind: IntervalKind,
     pub started_at: String,
@@ -60,6 +69,60 @@ pub struct IntervalRow {
     pub elapsed_seconds: u64,
     pub outcome: IntervalOutcome,
 }
+
+/// An in-progress session as persisted, so it can be resumed after Kryos
+/// closes. Wall-clock text is only used to keep the session's history accurate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ActiveSession {
+    pub version: u32,
+    pub preset_id: Option<i64>,
+    pub name: String,
+    pub focus_seconds: u32,
+    pub break_seconds: u32,
+    pub source: ConfigSource,
+    pub phase: ResumePhase,
+    pub remaining_ms: u64,
+    pub completed_cycles: u32,
+    pub active_elapsed_ms: u64,
+    pub active_started_at: Option<String>,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub intervals: Vec<IntervalRow>,
+    pub saved_at: String,
+}
+
+/// What the runtime should do with the stored active session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Persist {
+    Save(ActiveSession),
+    Clear,
+}
+
+/// Summary of a resumable session for the launch prompt.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingSession {
+    pub name: String,
+    pub phase: ResumePhase,
+    pub remaining_ms: u64,
+    pub completed_cycles: u32,
+}
+
+impl From<&ActiveSession> for PendingSession {
+    fn from(session: &ActiveSession) -> Self {
+        Self {
+            name: session.name.clone(),
+            phase: session.phase,
+            remaining_ms: session.remaining_ms,
+            completed_cycles: session.completed_cycles,
+        }
+    }
+}
+
+/// Status, phase, cycles, and (when not running) remaining time: a change in
+/// any of these means the stored active session is out of date.
+type PersistKey = (TimerStatus, Option<Phase>, u32, Option<u64>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -109,15 +172,24 @@ pub struct TimerService<C: Clock> {
     last_published: Option<(TimerStatus, Option<Phase>, Instant)>,
     /// The saved preset the session started from, if any.
     preset_id: Option<i64>,
-    /// Monotonic and wall-clock time captured together at session start, used
-    /// to turn monotonic instants into UTC timestamps.
+    /// Monotonic and wall-clock time captured together at session start (or
+    /// restore), used to turn monotonic instants into UTC timestamps.
     anchor: Option<(Instant, SystemTime)>,
-    /// When the user ended the session.
-    ended_at: Option<Instant>,
+    /// When the session started, as UTC text.
+    started_at: Option<String>,
+    /// When the user ended the session, as UTC text.
+    ended_at: Option<String>,
+    /// Intervals that ended before a restore, already converted to UTC text.
+    restored_intervals: Vec<IntervalRow>,
+    /// Original start of the interval that was in progress at restore.
+    restored_active_started_at: Option<String>,
+    /// What was last persisted, and when.
+    last_persisted: (PersistKey, Instant),
 }
 
 impl<C: Clock> TimerService<C> {
     pub fn new(clock: C) -> Self {
+        let now = clock.now();
         Self {
             timer: Timer::new(),
             clock,
@@ -125,7 +197,13 @@ impl<C: Clock> TimerService<C> {
             last_published: None,
             preset_id: None,
             anchor: None,
+            started_at: None,
             ended_at: None,
+            restored_intervals: Vec::new(),
+            restored_active_started_at: None,
+            // Starting idle counts as already persisted, so launching the app
+            // never clears a session waiting to be resumed.
+            last_persisted: ((TimerStatus::Idle, None, 0, None), now),
         }
     }
 
@@ -172,7 +250,10 @@ impl<C: Clock> TimerService<C> {
         })?;
         self.preset_id = preset_id;
         self.anchor = started.map(|now| (now, wall));
+        self.started_at = Some(wall_text(wall));
         self.ended_at = None;
+        self.restored_intervals.clear();
+        self.restored_active_started_at = None;
         Ok(update)
     }
 
@@ -185,7 +266,10 @@ impl<C: Clock> TimerService<C> {
     }
 
     pub fn reset(&mut self) -> Result<TimerUpdate, AppError> {
-        self.command(Timer::reset)
+        let update = self.command(Timer::reset)?;
+        // The interval restarts now, so its original start no longer applies.
+        self.restored_active_started_at = None;
+        Ok(update)
     }
 
     pub fn skip_break(&mut self) -> Result<TimerUpdate, AppError> {
@@ -203,16 +287,11 @@ impl<C: Clock> TimerService<C> {
 
     /// "End": ends from a paused countdown, or declines another cycle.
     pub fn end_session(&mut self) -> Result<TimerUpdate, AppError> {
-        let mut ended = None;
-        let update = self.command(|timer, now| {
-            match timer.state() {
-                TimerState::CountdownPausedDecision { .. } => timer.countdown_end(),
-                _ => timer.decline(),
-            }?;
-            ended = Some(now);
-            Ok(())
+        let update = self.command(|timer, _| match timer.state() {
+            TimerState::CountdownPausedDecision { .. } => timer.countdown_end(),
+            _ => timer.decline(),
         })?;
-        self.ended_at = ended;
+        self.ended_at = Some(wall_text(self.clock.wall_now()));
         Ok(update)
     }
 
@@ -226,10 +305,11 @@ impl<C: Clock> TimerService<C> {
             .ok_or_else(|| AppError::internal("ended session without a configuration"))?;
         let ended_at = self
             .ended_at
+            .clone()
             .ok_or_else(|| AppError::internal("ended session without an end time"))?;
         let started_at = self
-            .anchor
-            .map(|(at, _)| at)
+            .started_at
+            .clone()
             .ok_or_else(|| AppError::internal("ended session without a start time"))?;
 
         Ok(SessionRecord {
@@ -237,22 +317,149 @@ impl<C: Clock> TimerService<C> {
             name: config.name().to_owned(),
             focus_seconds: config.focus_seconds(),
             break_seconds: config.break_seconds(),
-            started_at: self.wall_text(started_at),
-            ended_at: self.wall_text(ended_at),
+            started_at,
+            ended_at,
             completed: self.timer.is_completed(),
-            intervals: self
-                .timer
-                .intervals()
-                .iter()
-                .map(|interval| IntervalRow {
-                    kind: interval.kind,
-                    started_at: self.wall_text(interval.started_at),
-                    ended_at: self.wall_text(interval.ended_at),
-                    elapsed_seconds: interval.elapsed.as_secs(),
-                    outcome: interval.outcome,
-                })
-                .collect(),
+            intervals: self.interval_rows(),
         })
+    }
+
+    /// Every ended interval as UTC rows: those from before a restore, then the
+    /// ones recorded since.
+    fn interval_rows(&self) -> Vec<IntervalRow> {
+        let mut rows = self.restored_intervals.clone();
+        for (index, interval) in self.timer.intervals().iter().enumerate() {
+            let started_at = match (&self.restored_active_started_at, index) {
+                (Some(original), 0) => original.clone(),
+                _ => self.instant_text(interval.started_at),
+            };
+            rows.push(IntervalRow {
+                kind: interval.kind,
+                started_at,
+                ended_at: self.instant_text(interval.ended_at),
+                elapsed_seconds: interval.elapsed.as_secs(),
+                outcome: interval.outcome,
+            });
+        }
+        rows
+    }
+
+    /// The session in progress; `None` when idle or ended.
+    #[cfg(test)]
+    pub fn active_session(&mut self) -> Option<ActiveSession> {
+        let now = self.catch_up();
+        self.active_session_at(now)
+    }
+
+    fn active_session_at(&self, now: Instant) -> Option<ActiveSession> {
+        let point = self.timer.resume_point(now)?;
+        let active_started_at = match (&self.restored_active_started_at, self.timer.intervals()) {
+            (Some(original), []) => Some(original.clone()),
+            _ => point.active_started_at.map(|at| self.instant_text(at)),
+        };
+        Some(ActiveSession {
+            version: ACTIVE_SESSION_VERSION,
+            preset_id: self.preset_id,
+            name: point.config.name().to_owned(),
+            focus_seconds: point.config.focus_seconds(),
+            break_seconds: point.config.break_seconds(),
+            source: point.config.source(),
+            phase: point.phase,
+            remaining_ms: millis(point.remaining),
+            completed_cycles: point.completed_cycles,
+            active_elapsed_ms: millis(point.active_elapsed),
+            active_started_at,
+            started_at: self.started_at.clone()?,
+            ended_at: self.ended_at.clone(),
+            intervals: self.interval_rows(),
+            saved_at: wall_text(self.clock.wall_now()),
+        })
+    }
+
+    /// Resumes a persisted session. It comes back paused (or at its decision
+    /// prompt) with the stored remaining time. Only allowed while idle.
+    pub fn restore(&mut self, saved: ActiveSession) -> Result<TimerUpdate, AppError> {
+        let now = self.catch_up();
+        if !matches!(self.timer.state(), TimerState::Idle) {
+            return Err(TimerError::InvalidCommand {
+                command: "resume a previous session",
+                state: "not idle",
+            }
+            .into());
+        }
+        if saved.version != ACTIVE_SESSION_VERSION {
+            return Err(AppError::validation(
+                "active_session.unsupported",
+                "The previous session was saved by another version of Kryos.",
+            ));
+        }
+        let config = TimeBlockConfig::new(
+            &saved.name,
+            saved.focus_seconds,
+            saved.break_seconds,
+            saved.source,
+        )?;
+        let point = ResumePoint {
+            config,
+            phase: saved.phase,
+            remaining: Duration::from_millis(saved.remaining_ms),
+            completed_cycles: saved.completed_cycles,
+            active_elapsed: Duration::from_millis(saved.active_elapsed_ms),
+            active_started_at: None,
+        };
+        self.timer = Timer::restored(point, now);
+        self.preset_id = saved.preset_id;
+        self.anchor = Some((now, self.clock.wall_now()));
+        self.started_at = Some(saved.started_at);
+        self.ended_at = saved.ended_at;
+        self.restored_intervals = saved.intervals;
+        self.restored_active_started_at = saved.active_started_at;
+        Ok(self.update(now))
+    }
+
+    /// Whether the stored active session needs updating: when the status,
+    /// phase, cycles or paused time changed, or periodically while running.
+    /// Returns `None` when the stored copy is still current.
+    pub fn persistence(&mut self) -> Option<Persist> {
+        let now = self.catch_up();
+        let key = self.persist_key(now);
+        let (last_key, last_at) = self.last_persisted;
+        let running = key.0 == TimerStatus::Running;
+        let due = key != last_key || (running && now.duration_since(last_at) >= PERSIST_INTERVAL);
+        if !due {
+            return None;
+        }
+        self.last_persisted = (key, now);
+        Some(self.persist_now_at(now))
+    }
+
+    /// The current active session to store (or a clear when there is none),
+    /// regardless of whether it changed. Used when the window closes.
+    pub fn persist_now(&mut self) -> Persist {
+        let now = self.catch_up();
+        self.last_persisted = (self.persist_key(now), now);
+        self.persist_now_at(now)
+    }
+
+    fn persist_now_at(&self, now: Instant) -> Persist {
+        match self.active_session_at(now) {
+            Some(session) => Persist::Save(session),
+            None => Persist::Clear,
+        }
+    }
+
+    fn persist_key(&self, now: Instant) -> PersistKey {
+        let snapshot = self.snapshot(now);
+        let remaining = match snapshot.status {
+            TimerStatus::Running => None,
+            _ => snapshot.remaining_ms,
+        };
+        (
+            snapshot.status,
+            snapshot.phase,
+            snapshot.completed_cycles,
+            remaining,
+        )
     }
 
     /// Ends the save-or-discard step (after saving, or to discard) and returns
@@ -263,13 +470,16 @@ impl<C: Clock> TimerService<C> {
         self.timer = Timer::new();
         self.preset_id = None;
         self.anchor = None;
+        self.started_at = None;
         self.ended_at = None;
+        self.restored_intervals.clear();
+        self.restored_active_started_at = None;
         let now = self.clock.now();
         Ok(self.update(now))
     }
 
     /// Converts a monotonic instant from this session into UTC text.
-    fn wall_text(&self, at: Instant) -> String {
+    fn instant_text(&self, at: Instant) -> String {
         let wall = match self.anchor {
             Some((anchor_at, anchor_wall)) => match at.checked_duration_since(anchor_at) {
                 Some(after) => anchor_wall + after,
@@ -277,10 +487,7 @@ impl<C: Clock> TimerService<C> {
             },
             None => self.clock.wall_now(),
         };
-        let seconds = wall
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| since.as_secs());
-        time::format_utc(seconds)
+        wall_text(wall)
     }
 
     /// Called periodically by the runtime. Returns an update to publish when the
@@ -353,10 +560,7 @@ impl<C: Clock> TimerService<C> {
         TimerSnapshot {
             status,
             phase,
-            remaining_ms: self
-                .timer
-                .remaining(now)
-                .map(|left| u64::try_from(left.as_millis()).unwrap_or(u64::MAX)),
+            remaining_ms: self.timer.remaining(now).map(millis),
             completed_cycles: self.timer.completed_cycles(),
             completed: self.timer.is_completed(),
             config: self.timer.config().map(|config| ConfigView {
@@ -366,6 +570,17 @@ impl<C: Clock> TimerService<C> {
             }),
         }
     }
+}
+
+fn millis(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
+fn wall_text(wall: SystemTime) -> String {
+    let seconds = wall
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs());
+    time::format_utc(seconds)
 }
 
 #[cfg(test)]
@@ -649,5 +864,212 @@ mod tests {
         // It is not reported a second time.
         let next = service.tick().expect("status changed since last tick");
         assert!(next.effects.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::testing::FakeClock;
+    use super::*;
+
+    const SEC: Duration = Duration::from_secs(1);
+
+    fn started() -> (TimerService<FakeClock>, FakeClock) {
+        let clock = FakeClock::new();
+        let mut service = TimerService::new(clock.clone());
+        service.start("Math Study", 20, 10).unwrap();
+        (service, clock)
+    }
+
+    fn saved(persist: Option<Persist>) -> ActiveSession {
+        match persist {
+            Some(Persist::Save(session)) => session,
+            other => panic!("expected a save, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn startup_idle_does_not_clear_snapshot() {
+        let mut service = TimerService::new(FakeClock::new());
+
+        // A stored session from a previous run must survive until the user
+        // chooses; an idle timer at launch writes nothing.
+        assert_eq!(service.persistence(), None);
+    }
+
+    #[test]
+    fn snapshot_written_on_transition() {
+        let (mut service, clock) = started();
+
+        let first = saved(service.persistence());
+        assert_eq!(first.phase, ResumePhase::Focus);
+        assert_eq!(first.remaining_ms, 20_000);
+        assert_eq!(service.persistence(), None, "nothing changed");
+
+        clock.advance(4 * SEC);
+        service.pause().unwrap();
+        let paused = saved(service.persistence());
+        assert_eq!(paused.remaining_ms, 16_000);
+        assert_eq!(paused.active_elapsed_ms, 4_000);
+
+        service.reset().unwrap();
+        let reset = saved(service.persistence());
+        assert_eq!(
+            reset.remaining_ms, 20_000,
+            "reset while paused is persisted"
+        );
+
+        service.resume().unwrap();
+        clock.advance(20 * SEC);
+        let countdown = saved(service.persistence());
+        assert_eq!(countdown.phase, ResumePhase::Countdown);
+        assert_eq!(countdown.intervals.len(), 1);
+    }
+
+    #[test]
+    fn running_session_is_persisted_periodically() {
+        let (mut service, clock) = started();
+        service.persistence();
+
+        clock.advance(14 * SEC);
+        assert_eq!(service.persistence(), None);
+        clock.advance(SEC);
+        assert_eq!(saved(service.persistence()).remaining_ms, 5_000);
+    }
+
+    #[test]
+    fn stored_snapshot_matches_in_memory_state() {
+        let (mut service, clock) = started();
+        clock.advance(7 * SEC);
+        service.pause().unwrap();
+
+        let session = saved(service.persistence());
+        let snapshot = service.state().snapshot;
+
+        assert_eq!(session.name, "Math Study");
+        assert_eq!((session.focus_seconds, session.break_seconds), (20, 10));
+        assert_eq!(Some(session.remaining_ms), snapshot.remaining_ms);
+        assert_eq!(session.completed_cycles, snapshot.completed_cycles);
+        assert_eq!(session.started_at, "2026-11-10T08:00:00Z");
+        assert_eq!(
+            session.active_started_at.as_deref(),
+            Some("2026-11-10T08:00:00Z")
+        );
+    }
+
+    #[test]
+    fn restore_returns_paused_state_with_remaining_time() {
+        let (mut service, clock) = started();
+        clock.advance(7 * SEC);
+        let session = service.active_session().unwrap();
+
+        // A new process later on.
+        let later = FakeClock::new();
+        later.advance(3600 * SEC);
+        let mut restored = TimerService::new(later.clone());
+        let update = restored.restore(session).unwrap();
+
+        assert_eq!(update.snapshot.status, TimerStatus::Paused);
+        assert_eq!(update.snapshot.phase, Some(Phase::Focus));
+        assert_eq!(update.snapshot.remaining_ms, Some(13_000));
+        assert_eq!(update.snapshot.config.unwrap().name, "Math Study");
+
+        // It stays paused until the user resumes.
+        later.advance(60 * SEC);
+        assert_eq!(restored.state().snapshot.remaining_ms, Some(13_000));
+        restored.resume().unwrap();
+        later.advance(13 * SEC);
+        assert_eq!(
+            restored.state().snapshot.phase,
+            Some(Phase::TransitionCountdown)
+        );
+    }
+
+    #[test]
+    fn restored_session_keeps_its_history_when_saved() {
+        let (mut service, clock) = started();
+        // Focus 20s, countdown 10s, then 3s into the break, then Kryos closes.
+        clock.advance(20 * SEC + 10 * SEC + 3 * SEC);
+        let session = service.active_session().unwrap();
+        assert_eq!(session.phase, ResumePhase::Break);
+        assert_eq!(session.active_elapsed_ms, 3_000);
+
+        let later = FakeClock::new();
+        later.advance(3600 * SEC); // reopened an hour later
+        let mut restored = TimerService::new(later.clone());
+        restored.restore(session).unwrap();
+        restored.resume().unwrap();
+        later.advance(7 * SEC);
+        restored.state();
+        restored.end_session().unwrap();
+
+        let record = restored.session_record().unwrap();
+        assert!(record.completed);
+        assert_eq!(record.started_at, "2026-11-10T08:00:00Z");
+        assert_eq!(record.ended_at, "2026-11-10T09:00:07Z");
+        let rows: Vec<_> = record
+            .intervals
+            .iter()
+            .map(|row| {
+                (
+                    row.kind,
+                    row.started_at.as_str(),
+                    row.ended_at.as_str(),
+                    row.elapsed_seconds,
+                    row.outcome,
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            vec![
+                (
+                    IntervalKind::Focus,
+                    "2026-11-10T08:00:00Z",
+                    "2026-11-10T08:00:20Z",
+                    20,
+                    IntervalOutcome::Completed
+                ),
+                // Original start kept; 3s before the close + 7s after.
+                (
+                    IntervalKind::Break,
+                    "2026-11-10T08:00:30Z",
+                    "2026-11-10T09:00:07Z",
+                    10,
+                    IntervalOutcome::Completed
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn restore_rejected_when_not_idle() {
+        let (mut service, _clock) = started();
+        let session = service.active_session().unwrap();
+
+        let error = service.restore(session).unwrap_err();
+
+        assert_eq!(error.code(), "timer.invalid_command");
+    }
+
+    #[test]
+    fn restore_rejects_unsupported_version() {
+        let (mut service, _clock) = started();
+        let mut session = service.active_session().unwrap();
+        session.version = 99;
+
+        let mut fresh = TimerService::new(FakeClock::new());
+        assert_eq!(
+            fresh.restore(session).unwrap_err().code(),
+            "active_session.unsupported"
+        );
+        assert_eq!(fresh.state().snapshot.status, TimerStatus::Idle);
+    }
+
+    #[test]
+    fn persist_now_clears_when_idle() {
+        let mut service = TimerService::new(FakeClock::new());
+
+        assert_eq!(service.persist_now(), Persist::Clear);
     }
 }
