@@ -1,0 +1,626 @@
+# Implementation Plan
+
+## Sources and current state
+
+- **Requirements:**
+  - `docs/domain.md` gives the business rules: §0 general app rules, §1 the time block system, §1 edge cases, and §2 history.
+  - `docs/architecture.md` gives the stack, the module boundaries, the timer state machine, candidate persistence entities and the testing strategy.
+  - `AGENTS.md` and `CLAUDE.md` give the commands and coding conventions.
+- **Existing implementation:** the unmodified Tauri 2 + vanilla TS template.
+  - `src-tauri/src/lib.rs` registers only a template `greet` command and `tauri_plugin_opener`.
+  - `src/main.ts` and `index.html` render a greeting form.
+  - None of the module structure in `docs/architecture.md` §Project Structure exists yet.
+  - There is no SQLite, notification or audio dependency in `src-tauri/Cargo.toml`.
+  - There are no Rust tests, no `src-tauri/tests/` and no frontend test runner.
+- **Baseline (2026-11-10):** the first run of `cargo test --manifest-path src-tauri/Cargo.toml` failed because `dbus-devel` was missing. After the dependencies were installed, the pre-P01 baseline was `cargo test` exit 0 (0 tests), `bun run build` exit 0 and `cargo fmt --check` exit 0.
+- **Discrepancies (documentation vs implementation):**
+  - D1: `docs/domain.md` §0 says the app always opens fullscreen. `src-tauri/tauri.conf.json` defines an 800×600 window titled "kryos" with no fullscreen flag.
+  - D2: `docs/architecture.md` §Testing Strategy describes frontend tests, but `AGENTS.md` states that no frontend test runner is configured. Frontend tasks are therefore verified with `bun run build` plus documented manual checks, and those are never called unit tests.
+  - D3: `docs/domain.md` uses "brake block" for the break interval. This plan uses "break", following `docs/architecture.md` §Domain Concepts.
+  - D4: `docs/domain.md` §1 attaches notes to the "time block". `docs/architecture.md` attaches them to the study session. This plan follows the architecture: notes belong to a session and are saved with it (see Q11).
+  - D5 (resolved 2026-11-10): `bun` was not installed when this plan was written. Bun 1.4.4 is now installed at `~/.bun/bin`.
+- **Assumptions:**
+  - A1: Persistence uses `rusqlite` (bundled SQLite) inside Rust. `docs/architecture.md` requires Rust to own persistence and keeps the frontend away from storage. `tauri-plugin-sql` would expose SQL to the webview, so it is not used.
+  - A2: OS notifications use `tauri-plugin-notification`, and its permission goes in `src-tauri/capabilities/default.json`.
+  - A3: Timer domain code takes explicit timestamps (`Instant`/`Duration` parameters). The runtime supplies a monotonic clock, as `docs/architecture.md` §Timer implementation guidance requires.
+  - A4: Pausing during the transition countdown and choosing **continue** resumes the countdown, which then starts the break. This interpretation is recorded in `docs/architecture.md` §Timer State Machine (see Q3).
+  - A5: Skipping a break goes to AwaitingDecision. This is also recorded in `docs/architecture.md` (see Q4).
+- **Unresolved questions** (the tasks they block are listed in brackets):
+  - Q1: Which suggested presets ship by default (names and durations)? `docs/domain.md` §1 requires suggestions but doesn't list any. [blocks P07-T03]
+  - Q2: Which sound plays when focus completes (asset, licence, volume)? [blocks P05-T03]
+  - Q3: When the user pauses during the countdown and chooses "continue", should the countdown resume or should the break start immediately? (A4 is the working assumption.)
+  - Q4: Does a cycle whose break was skipped count as a "full focus/break cycle" for completion (`docs/domain.md` §1 edge cases)? [blocks P03-T07 acceptance for that case]
+  - Q5: What does Reset do during the 10-second transition countdown? The domain only defines resetting the current interval. [P03-T05 rejects reset during the countdown until this is answered]
+  - Q6: Is saving a configuration (preset) a separate user action from saving a session? Both appear in `docs/domain.md` §1 Actions.
+  - Q7: Should history also list past session runs, or only saved and suggested configurations (`docs/domain.md` §2)? P11 implements the configuration list only.
+  - Q8: What are the colour palettes for Helios, Selene and Eos, and which theme is the default? [blocks P12-T02 final values]
+  - Q9: Which controls does Zen mode hide? [P12-T03 proposes a set for approval]
+  - Q10: Should a frontend unit-test runner (for example Vitest) be added? None is configured, so none is assumed.
+  - Q11: Do notes belong to the session or to the time-block configuration (D4)?
+  - Q12: Is the saved "session name" the configuration name or a separate user-entered name?
+
+## Execution rules
+
+- Status values: `pending`, `in_progress`, `blocked` or `completed`.
+- Tasks need objective acceptance evidence and the task-specific unit tests that apply to them.
+- Never modify valid tests just to make them pass; see the `phase-execution` skill.
+- A phase closes only after its regression checks pass and its JSON completion report is written.
+- Standard regression commands, referred to below as **REG**:
+  - `cargo fmt --manifest-path src-tauri/Cargo.toml --check`
+  - `cargo test --manifest-path src-tauri/Cargo.toml`
+  - `bun run build`
+- Manual checks run in `bun run tauri dev` are recorded as manual evidence and are never reported as unit tests.
+
+## Phase P01 — Foundation and template removal
+
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P01.json`)
+- **Objective:** Replace the template with the module skeleton, shared error type and window behaviour that later phases build on.
+- **Depends on:** none
+- **Source requirements:** `docs/architecture.md` §Project Structure, §Errors, §Desktop Behavior; `docs/domain.md` §0; `AGENTS.md`.
+- **Prerequisites:**
+  - Rust toolchain.
+  - Bun installed and on `PATH` (D5).
+  - The Tauri Linux system dependencies installed, including `dbus-devel` and `pkgconf-pkg-config` on Fedora, so that the baseline `cargo test` builds. **Blocks every phase until it is resolved.**
+- **Tasks:**
+  - [x] **P01-T01 — Remove the greeting template**
+    - Scope/deliverable:
+      - Delete the `greet` command and remove it from `generate_handler!`.
+      - Remove the greeting markup, logos and template CSS from `index.html`, `src/main.ts` and `src/styles.css`.
+      - Set the document title and `productName`/window title to "Kryos".
+    - Depends on: none
+    - Acceptance criteria:
+      - `grep -rn greet src src-tauri/src index.html` finds nothing.
+      - The app launches to an empty Kryos shell titled "Kryos".
+      - `bun run build` and `cargo build` exit 0.
+    - Unit tests to add/run: not applicable, because this task only removes template code and adds no logic. Verify with `bun run build`, `cargo build --manifest-path src-tauri/Cargo.toml` and a manual launch.
+  - [x] **P01-T02 — Backend module skeleton**
+    - Scope/deliverable:
+      - Create `src-tauri/src/modules/mod.rs` with empty `timer`, `sessions`, `presets`, `history` and `preferences` submodules.
+      - Create `src-tauri/src/infrastructure/mod.rs` and `src-tauri/src/shared/mod.rs`.
+      - Wire them from `lib.rs`.
+      - Add only what is needed now; later phases add files as they need them (`docs/architecture.md` §Project Structure).
+    - Depends on: P01-T01
+    - Acceptance criteria: the crate compiles with the new module tree, and `cargo test` runs with no warnings about unused modules being errors.
+    - Unit tests to add/run: not applicable, because the skeleton has no behaviour. Verify with `cargo build` and `cargo test` exit codes.
+  - [x] **P01-T03 — Serializable application error**
+    - Scope/deliverable:
+      - Add `shared/error.rs` with a typed `AppError` (`thiserror` or a hand-written `Display`).
+      - It serializes to `{ "code": string, "message": string }` for the frontend.
+      - Internal details are logged, not serialized.
+    - Depends on: P01-T02
+    - Acceptance criteria:
+      - Every `AppError` variant serializes to JSON with exactly the keys `code` and `message`.
+      - Messages contain no debug or internal details.
+    - Unit tests to add/run (in `shared/error.rs` `#[cfg(test)]`):
+      - `validation_error_serializes_code_and_message`
+      - `internal_error_hides_source_details`
+      - `error_json_has_only_code_and_message_keys`
+  - [x] **P01-T04 — Fullscreen at startup**
+    - Scope/deliverable: open the main window fullscreen (`"fullscreen": true` in `tauri.conf.json`, or a window API call in `setup`). This resolves D1.
+    - Depends on: P01-T01
+    - Acceptance criteria:
+      - On launch through `bun run tauri dev`, the main window occupies the full screen with no window decorations.
+      - The config or setup code shows the fullscreen setting.
+    - Unit tests to add/run: not applicable, because fullscreen is platform window behaviour. Verify manually in `bun run tauri dev` and record the platform (Linux/Fedora) in the evidence.
+  - [x] **P01-T05 — Frontend skeleton and API-wrapper convention**
+    - Scope/deliverable:
+      - Create `src/app/app.ts` as the bootstrap and slim `src/main.ts` down to calling it.
+      - Create `src/shared/types/` with an `AppError` TS type that mirrors P01-T03.
+      - Create `src/shared/utils/invoke.ts`, a typed wrapper that turns rejected `invoke()` calls into an `AppError`.
+    - Depends on: P01-T03
+    - Acceptance criteria:
+      - `bun run build` exits 0 under strict TS.
+      - `invoke` is imported only from `src/shared/utils/invoke.ts`, as `grep -rn "@tauri-apps/api/core" src` shows.
+    - Unit tests to add/run: none possible, because no frontend runner is configured (Q10). Verify with `bun run build` and the grep check.
+- **Phase verification:** P01-T03 unit tests plus REG; manual launch for P01-T01 and P01-T04.
+- **Completion gate:** all tasks verified, no blockers, REG passes, report written.
+- **Report:** `reports/phases/P01.json` (create only after verified completion).
+
+## Phase P02 — Time-block configuration domain
+
+- **Status:** pending
+- **Objective:** Model a time-block configuration as pure Rust with its validation rules.
+- **Depends on:** P01
+- **Source requirements:** `docs/domain.md` §1 (time block components; focus > break); `docs/architecture.md` §Domain Concepts, §Testing Strategy.
+- **Tasks:**
+  - [ ] **P02-T01 — `TimeBlockConfig` value type and validation**
+    - Scope/deliverable:
+      - Create `modules/presets/domain.rs` with `TimeBlockConfig { name, focus_seconds, break_seconds }`.
+      - Add a validating constructor that returns `AppError::Validation` when:
+        - the trimmed name is empty
+        - either duration is 0
+        - `focus_seconds <= break_seconds`
+    - Depends on: P01-T03
+    - Acceptance criteria: valid input produces a config; each invalid case produces a validation error with a distinct `code`.
+    - Unit tests to add/run:
+      - `accepts_focus_greater_than_break`
+      - `rejects_focus_equal_to_break`
+      - `rejects_focus_less_than_break`
+      - `rejects_zero_focus`
+      - `rejects_zero_break`
+      - `rejects_blank_name`
+      - `trims_name_whitespace`
+  - [ ] **P02-T02 — Configuration source**
+    - Scope/deliverable: add a `ConfigSource { Suggested, User }` enum to the domain type (`docs/architecture.md` §Persistence, `source`).
+    - Depends on: P02-T01
+    - Acceptance criteria: the source round-trips through serde as lowercase strings.
+    - Unit tests to add/run:
+      - `config_source_serializes_lowercase`
+      - `config_source_rejects_unknown_value`
+- **Phase verification:** `cargo test --manifest-path src-tauri/Cargo.toml presets` plus REG.
+- **Completion gate:** all tasks verified, no blockers, REG passes, report written.
+- **Report:** `reports/phases/P02.json`
+
+## Phase P03 — Timer state machine (pure domain)
+
+- **Status:** pending
+- **Objective:** Implement the timer's states and transitions as deterministic pure code that takes explicit timestamps.
+- **Depends on:** P02
+- **Source requirements:** `docs/architecture.md` §Timer State Machine, §Timer implementation guidance; `docs/domain.md` §1 Session, Actions, Edge Cases.
+- **Tasks:**
+  - [ ] **P03-T01 — State model and start**
+    - Scope/deliverable:
+      - Create `modules/timer/domain.rs` with the states `Idle`, `Focus`, `TransitionCountdown`, `Break`, `AwaitingDecision`, `SaveOrDiscard` and `Ended`, plus `Paused`.
+      - Paused state remembers the interrupted state and the remaining duration.
+      - `start(config, now)` moves Idle → Focus.
+    - Depends on: P02-T01
+    - Acceptance criteria:
+      - Starting from Idle enters Focus with remaining time = `focus_seconds`.
+      - Starting from any other state returns an invalid-transition error and leaves the state unchanged.
+    - Unit tests to add/run:
+      - `start_enters_focus_with_full_duration`
+      - `start_rejected_when_not_idle`
+  - [ ] **P03-T02 — Elapsed-time evaluation and automatic transitions**
+    - Scope/deliverable:
+      - `advance(now)` computes elapsed time from the interval start timestamp (it doesn't decrement ticks) and performs these transitions: Focus → TransitionCountdown (10s) → Break → AwaitingDecision.
+      - It returns domain effects, including `FocusCompleted`.
+    - Depends on: P03-T01
+    - Acceptance criteria:
+      - `advance` before the deadline only updates the remaining time.
+      - At or after the deadline it transitions exactly once.
+      - A single late `advance` that spans several deadlines ends in the correct final state.
+      - `FocusCompleted` is emitted once per focus interval.
+    - Unit tests to add/run:
+      - `focus_elapsed_enters_countdown`
+      - `countdown_is_ten_seconds`
+      - `countdown_elapsed_enters_break`
+      - `break_elapsed_enters_awaiting_decision`
+      - `late_advance_skips_through_multiple_deadlines`
+      - `focus_completed_effect_emitted_once`
+      - `advance_before_deadline_keeps_state`
+  - [ ] **P03-T03 — Pause and resume (Focus/Break)**
+    - Scope/deliverable: `pause(now)` and `resume(now)` for Focus and Break, keeping the remaining duration.
+    - Depends on: P03-T02
+    - Acceptance criteria:
+      - Remaining time doesn't change while paused.
+      - Resume continues from the remaining time.
+      - Pausing when already paused, or resuming when not paused, returns an error and leaves the state unchanged.
+    - Unit tests to add/run:
+      - `pause_freezes_remaining_time`
+      - `resume_continues_from_remaining`
+      - `double_pause_rejected`
+      - `resume_when_running_rejected`
+  - [ ] **P03-T04 — Pause during the transition countdown**
+    - Scope/deliverable:
+      - Pausing in TransitionCountdown enters a `CountdownPausedDecision` state.
+      - `continue` resumes the countdown with the remaining seconds (A4/Q3).
+      - `end` goes to SaveOrDiscard.
+    - Depends on: P03-T02
+    - Acceptance criteria:
+      - Pausing during the countdown produces the decision state.
+      - Each choice produces its documented next state.
+      - `advance` doesn't progress time while a decision is pending.
+    - Unit tests to add/run:
+      - `pause_in_countdown_requires_decision`
+      - `countdown_continue_resumes_remaining`
+      - `countdown_end_goes_to_save_or_discard`
+      - `advance_ignored_while_countdown_decision_pending`
+  - [ ] **P03-T05 — Reset the current interval**
+    - Scope/deliverable: `reset(now)` restarts the current Focus or Break interval at full duration, keeping completed cycles. It also works while paused, and the interval stays paused after the reset.
+    - Depends on: P03-T03
+    - Acceptance criteria:
+      - Remaining time returns to the full interval duration.
+      - The cycle count is unchanged.
+      - Reset during the countdown, Idle, AwaitingDecision or Ended is rejected until Q5 is answered.
+    - Unit tests to add/run:
+      - `reset_restarts_focus_interval`
+      - `reset_restarts_break_interval`
+      - `reset_keeps_completed_cycles`
+      - `reset_while_paused_restores_full_duration`
+      - `reset_rejected_during_countdown`
+      - `reset_rejected_when_idle`
+  - [ ] **P03-T06 — Skip break**
+    - Scope/deliverable: `skip_break(now)` moves Break, or a paused Break, to AwaitingDecision (A5).
+    - Depends on: P03-T03
+    - Acceptance criteria:
+      - Skipping from Break enters AwaitingDecision.
+      - Skipping from any other state is rejected and leaves the state unchanged.
+    - Unit tests to add/run:
+      - `skip_break_enters_awaiting_decision`
+      - `skip_break_rejected_during_focus`
+      - `skip_break_from_paused_break`
+  - [ ] **P03-T07 — Continue/decline and completion tracking**
+    - Scope/deliverable:
+      - In AwaitingDecision, `continue` starts a new Focus with the original durations and increments the completed-cycle count.
+      - `decline` enters SaveOrDiscard.
+      - The session reports `completed = completed_cycles >= 1`.
+    - Depends on: P03-T06
+    - Acceptance criteria:
+      - Continue reuses the durations from the original config.
+      - Ending before the first break finishes reports not completed.
+      - Q4 must be answered before the skipped-break case's expected value is fixed. Until then that test is marked `#[ignore = "Q4"]` and listed as an open item, so the phase can't close.
+    - Unit tests to add/run:
+      - `continue_starts_new_cycle_with_original_durations`
+      - `decline_enters_save_or_discard`
+      - `ending_during_first_focus_is_not_completed`
+      - `full_cycle_marks_completed`
+      - `skipped_break_cycle_completion` (pending Q4)
+  - [ ] **P03-T08 — Invalid and repeated commands**
+    - Scope/deliverable: a table-driven check that every command is valid only in the states the documents define, and that rejected commands never mutate state.
+    - Depends on: P03-T01 to P03-T07
+    - Acceptance criteria: for every state × command pair outside the allowed set, the result is an error and the state equals the state before the command.
+    - Unit tests to add/run:
+      - `invalid_commands_do_not_mutate_state`
+      - `repeated_continue_is_rejected`
+- **Phase verification:** `cargo test --manifest-path src-tauri/Cargo.toml timer` plus REG.
+- **Completion gate:**
+  - All tasks verified.
+  - Q4 resolved, or the user explicitly approves deferring it.
+  - REG passes.
+  - Report written.
+- **Report:** `reports/phases/P03.json`
+
+## Phase P04 — Timer runtime, Tauri boundary and timer UI
+
+- **Status:** pending
+- **Objective:** Run the domain timer in the app. Rust drives transitions on a monotonic clock and emits state to the frontend, and the frontend renders it and sends the user's commands.
+- **Depends on:** P01, P03
+- **Source requirements:** `docs/architecture.md` §Tauri State, §Frontend, §Boundaries and Dependencies, §Timer implementation guidance; `docs/domain.md` §1 Actions.
+- **Tasks:**
+  - [ ] **P04-T01 — Timer service with injectable clock**
+    - Scope/deliverable: `modules/timer/service.rs` wraps the domain behind a `Mutex` in managed Tauri state. It takes a clock function so it can be tested, and it never holds the lock while emitting events.
+    - Depends on: P03
+    - Acceptance criteria: service methods delegate to the domain and return a serializable `TimerSnapshot` (state, remaining ms, interval kind, cycle count).
+    - Unit tests to add/run (fake clock):
+      - `service_start_returns_focus_snapshot`
+      - `service_advance_uses_injected_clock`
+      - `service_propagates_domain_errors`
+  - [ ] **P04-T02 — Tauri commands**
+    - Scope/deliverable:
+      - `modules/timer/commands.rs` provides thin commands: `timer_start`, `timer_pause`, `timer_resume`, `timer_reset`, `timer_skip_break`, `timer_continue`, `timer_end` and `timer_get_state`.
+      - Register them in `generate_handler!`.
+    - Depends on: P04-T01
+    - Acceptance criteria:
+      - Every command delegates to the service and returns `Result<TimerSnapshot, AppError>`.
+      - Every command is listed in `generate_handler!`.
+    - Unit tests to add/run: none for the commands themselves, because they are thin wrappers whose logic is covered in P04-T01. Verify with `cargo build` and the manual flow in P04-T05.
+  - [ ] **P04-T03 — Ticker and state events**
+    - Scope/deliverable:
+      - A background thread or async task calls `advance` on a monotonic clock (for example every 250 ms).
+      - It emits a `timer://state` event when the state changes, and at least once per second while running.
+    - Depends on: P04-T02
+    - Acceptance criteria:
+      - The frontend receives state events while running and none while paused.
+      - Transitions happen within one tick of their deadline.
+    - Unit tests to add/run: `ticker_emits_on_transition_only_once`, run against the service with a fake clock and a recording emitter.
+  - [ ] **P04-T04 — Frontend timer API wrapper**
+    - Scope/deliverable: `src/modules/timer/timer.api.ts` and `timer.types.ts` provide typed `invoke` wrappers and a `timer://state` subscription.
+    - Depends on: P04-T02, P01-T05
+    - Acceptance criteria:
+      - `bun run build` exits 0.
+      - No `invoke` call appears outside `*.api.ts` or the shared wrapper.
+    - Unit tests to add/run: none possible (Q10). Verify with `bun run build` and grep.
+  - [ ] **P04-T05 — Timer screen**
+    - Scope/deliverable: `src/modules/timer/timer.ts` renders the time remaining, the current interval and the controls (pause/resume, reset, skip break), plus the countdown and decision prompts. Between Rust events the display may interpolate, but each event resets it to the Rust value.
+    - Depends on: P04-T03, P04-T04
+    - Acceptance criteria (manual):
+      - Starting a short test config (for example 20s focus / 10s break) shows Focus → 10s countdown → Break → continue prompt.
+      - Pause freezes the display.
+      - Reset restarts the interval.
+      - Skip break shows the continue prompt.
+      - Pausing during the countdown shows the continue/end prompt.
+    - Unit tests to add/run: none possible (Q10). Record a manual checklist in `bun run tauri dev` with the observed results.
+- **Phase verification:** P04-T01 and P04-T03 unit tests, REG, and the manual checklist from P04-T05.
+- **Completion gate:** all tasks verified, no blockers, REG passes, report written.
+- **Report:** `reports/phases/P04.json`
+
+## Phase P05 — Focus-complete notification and sound
+
+- **Status:** pending
+- **Objective:** Send an OS notification and play a sound when a focus interval completes.
+- **Depends on:** P04
+- **Source requirements:** `docs/domain.md` §1 Session (focus block); `docs/architecture.md` §Desktop Behavior, §Boundaries (adapters live in infrastructure).
+- **Tasks:**
+  - [ ] **P05-T01 — Effect dispatch from the service**
+    - Scope/deliverable:
+      - The service maps the domain `FocusCompleted` effect to calls on notifier and sound adapters.
+      - The adapters sit behind a minimal interface so tests can record calls (this is a justified trait, per `docs/architecture.md`).
+    - Depends on: P04-T01
+    - Acceptance criteria:
+      - One focus completion produces exactly one notify call and one play call.
+      - No other transition triggers either.
+    - Unit tests to add/run:
+      - `focus_completion_notifies_once`
+      - `break_completion_does_not_notify`
+      - `late_advance_notifies_once`
+  - [ ] **P05-T02 — Notification adapter**
+    - Scope/deliverable: `infrastructure/notifications.rs` using `tauri-plugin-notification` (A2), with its capability permission added.
+    - Depends on: P05-T01
+    - Acceptance criteria: when a focus interval completes in `tauri dev`, an OS notification appears. If permission is denied, the failure is logged and the timer keeps running.
+    - Unit tests to add/run: not applicable, because the adapter calls the OS. Verify manually and record the permission-denied behaviour.
+  - [ ] **P05-T03 — Sound adapter**
+    - Scope/deliverable: `infrastructure/audio.rs` plays the selected sound asset.
+    - Depends on: P05-T01; **blocked by Q2** (the asset hasn't been chosen).
+    - Acceptance criteria: the sound plays once when focus completes. If no audio device is available, the failure is logged and the timer keeps running.
+    - Unit tests to add/run: not applicable, because the adapter uses audio hardware. Verify manually.
+- **Phase verification:** P05-T01 unit tests, REG, and the manual notification and sound checks.
+- **Completion gate:** all tasks verified, Q2 resolved, REG passes, report written.
+- **Report:** `reports/phases/P05.json`
+
+## Phase P06 — SQLite persistence foundation
+
+- **Status:** pending
+- **Objective:** Set up a local SQLite database with migrations, shared through managed state.
+- **Depends on:** P01
+- **Source requirements:** `docs/architecture.md` §Persistence, §Tauri State.
+- **Tasks:**
+  - [ ] **P06-T01 — Database adapter and migrations**
+    - Scope/deliverable:
+      - `infrastructure/database.rs` uses `rusqlite` with the `bundled` feature (A1).
+      - The database file lives in the app data directory.
+      - Migrations are ordered SQL, and the applied version is tracked in `PRAGMA user_version`.
+    - Depends on: P01-T02
+    - Acceptance criteria:
+      - Opening a fresh database applies every migration.
+      - Opening it again applies none.
+      - A failing migration is rolled back and surfaces as `AppError`.
+    - Unit tests to add/run (in-memory database):
+      - `fresh_db_applies_all_migrations`
+      - `reopen_is_idempotent`
+      - `failed_migration_rolls_back`
+  - [ ] **P06-T02 — Initial schema**
+    - Scope/deliverable: create tables for `time_block_configs`, `study_sessions` (with configuration snapshot fields), `session_intervals`, `session_notes(session_id, notes_json TEXT)` and `preferences`, following `docs/architecture.md` §Persistence. Don't add constraints for undecided behaviour.
+    - Depends on: P06-T01
+    - Acceptance criteria:
+      - The schema exists after migration.
+      - `notes_json` accepts arbitrarily long JSON text.
+      - The `focus_seconds > break_seconds` CHECK appears only on `time_block_configs`.
+    - Unit tests to add/run:
+      - `schema_has_expected_tables`
+      - `notes_json_accepts_large_document`
+      - `config_check_rejects_focus_not_greater_than_break`
+  - [ ] **P06-T03 — Register database in managed state**
+    - Scope/deliverable: open the database in `setup`, register it as Tauri state, and map startup failures to a logged error.
+    - Depends on: P06-T01
+    - Acceptance criteria: the app starts with the database file created in the app data directory.
+    - Unit tests to add/run: not applicable, because this is Tauri setup wiring. Verify by launching manually and confirming the database file exists.
+- **Phase verification:** `cargo test --manifest-path src-tauri/Cargo.toml database` plus REG.
+- **Completion gate:** all tasks verified, no blockers, REG passes, report written.
+- **Report:** `reports/phases/P06.json`
+
+## Phase P07 — Presets: create, save, suggest and select
+
+- **Status:** pending
+- **Objective:** Let users create a configuration, save it (or not) and start a session from it, with suggested presets available.
+- **Depends on:** P02, P04, P06
+- **Source requirements:** `docs/domain.md` §1 (time block components, save / don't save configuration); `docs/architecture.md` §Backend (Presets).
+- **Tasks:**
+  - [ ] **P07-T01 — Preset repository**
+    - Scope/deliverable: `modules/presets/repository.rs` provides insert, list (with source) and get by id, using validated `TimeBlockConfig`.
+    - Depends on: P06-T02, P02-T02
+    - Acceptance criteria: an inserted config round-trips with all fields; list returns user and suggested presets with their correct source.
+    - Unit tests to add/run (in-memory database):
+      - `insert_and_get_round_trip`
+      - `list_includes_source`
+      - `get_missing_returns_not_found`
+  - [ ] **P07-T02 — Preset service and commands**
+    - Scope/deliverable:
+      - Commands: `presets_list`, `presets_save`, and `timer_start` taking either a preset id or an unsaved config.
+      - An unsaved config can start a session without being persisted ("do not save").
+    - Depends on: P07-T01, P04-T02
+    - Acceptance criteria:
+      - Saving an invalid config returns a validation `AppError` and stores nothing.
+      - Starting from an unsaved config doesn't create a row.
+    - Unit tests to add/run:
+      - `save_rejects_invalid_config_without_insert`
+      - `start_unsaved_config_does_not_persist`
+  - [ ] **P07-T03 — Seed suggested presets**
+    - Scope/deliverable: a migration or seed inserts the suggested presets with `source = suggested`, idempotently.
+    - Depends on: P07-T01; **blocked by Q1** (the values aren't specified).
+    - Acceptance criteria: the suggested presets exist exactly once after repeated startups.
+    - Unit tests to add/run: `suggested_seed_is_idempotent`
+  - [ ] **P07-T04 — Configuration UI**
+    - Scope/deliverable:
+      - `src/modules/presets/` provides a form for the name and focus/break durations, with an immediate focus > break check.
+      - The user can save the configuration or start without saving.
+      - A preset picker lists the saved and suggested presets.
+    - Depends on: P07-T02, P04-T05
+    - Acceptance criteria (manual):
+      - An invalid duration pair shows an inline error and doesn't call Rust.
+      - A saved preset appears in the picker after restarting the app.
+      - Starting an unsaved config runs the timer.
+    - Unit tests to add/run: none possible (Q10). Verify with `bun run build` and a manual checklist.
+- **Phase verification:** preset unit tests, REG, and the manual UI checklist.
+- **Completion gate:** all tasks verified, Q1 resolved, REG passes, report written.
+- **Report:** `reports/phases/P07.json`
+
+## Phase P08 — Session notes (bullets/checklist)
+
+- **Status:** pending
+- **Objective:** Let users take optional bullet or checklist notes during a session, kept as one JSON document.
+- **Depends on:** P04
+- **Source requirements:** `docs/domain.md` §1 (optional task note taking); `docs/architecture.md` §Persistence (`session_notes.notes_json`).
+- **Tasks:**
+  - [ ] **P08-T01 — Notes domain and JSON format**
+    - Scope/deliverable:
+      - `modules/sessions/notes.rs` defines `NoteItem { text, kind: bullet|checklist, checked, order }`.
+      - Notes serialize to and from a versioned JSON document.
+    - Depends on: P01-T03
+    - Acceptance criteria:
+      - Round-trip preserves order, kind and checked state.
+      - Long text is preserved.
+      - Malformed JSON produces a validation error.
+      - A bullet can't be checked.
+    - Unit tests to add/run:
+      - `notes_round_trip_preserves_order_and_state`
+      - `long_note_text_preserved`
+      - `malformed_notes_json_rejected`
+      - `bullet_cannot_be_checked`
+      - `empty_notes_serialize_to_empty_list`
+  - [ ] **P08-T02 — Notes in the active session and commands**
+    - Scope/deliverable: the active session holds its notes, and commands add, edit, toggle, reorder and remove items.
+    - Depends on: P08-T01, P04-T01
+    - Acceptance criteria:
+      - Each operation updates the session notes.
+      - Operations on a missing item id return not-found.
+      - Notes survive pause and resume.
+    - Unit tests to add/run:
+      - `add_edit_toggle_remove_note`
+      - `toggle_missing_note_not_found`
+      - `notes_survive_pause_resume`
+  - [ ] **P08-T03 — Notes UI**
+    - Scope/deliverable: `src/modules/sessions/` provides a non-distracting notes panel on the timer screen with bullet and checklist items.
+    - Depends on: P08-T02, P04-T05
+    - Acceptance criteria (manual): items can be added, checked, edited and removed during a running timer without interrupting it.
+    - Unit tests to add/run: none possible (Q10). Verify with `bun run build` and a manual checklist.
+- **Phase verification:** notes unit tests, REG, and the manual checklist.
+- **Completion gate:** all tasks verified, Q11 confirmed or the assumption accepted, REG passes, report written.
+- **Report:** `reports/phases/P08.json`
+
+## Phase P09 — Save or discard a session
+
+- **Status:** pending
+- **Objective:** When the user ends a session, ask whether to save it. Saving persists the configuration snapshot, session name, notes JSON, intervals and completion status.
+- **Depends on:** P06, P07, P08
+- **Source requirements:** `docs/domain.md` §1 (decline → save or not; edge case "what is saved"; "completed" definition); `docs/architecture.md` §Persistence.
+- **Tasks:**
+  - [ ] **P09-T01 — Session repository**
+    - Scope/deliverable:
+      - `modules/sessions/repository.rs` persists `study_sessions` (snapshot fields, status), `session_intervals` and `session_notes` in a single transaction.
+      - Interval rows record measured elapsed time, not the configured duration.
+    - Depends on: P06-T02, P08-T01
+    - Acceptance criteria:
+      - A saved session round-trips.
+      - Editing the source preset afterwards doesn't change the saved snapshot.
+      - A failure part-way through leaves no partial rows.
+    - Unit tests to add/run:
+      - `save_session_round_trip`
+      - `snapshot_unchanged_after_preset_edit`
+      - `save_is_atomic_on_failure`
+  - [ ] **P09-T02 — Save/discard flow**
+    - Scope/deliverable: from SaveOrDiscard, `session_save` persists the session and moves to Ended; `session_discard` moves to Ended without writing anything.
+    - Depends on: P09-T01, P03-T07
+    - Acceptance criteria:
+      - Save writes exactly one session with `completed` taken from the domain.
+      - Discard writes nothing.
+      - Both commands are rejected outside SaveOrDiscard.
+    - Unit tests to add/run:
+      - `save_persists_one_session`
+      - `discard_persists_nothing`
+      - `save_rejected_outside_save_or_discard`
+  - [ ] **P09-T03 — Save/discard UI**
+    - Scope/deliverable: a prompt after the user declines to continue, or ends from the countdown decision. It collects the session name if Q12 calls for a separate name.
+    - Depends on: P09-T02, P04-T05
+    - Acceptance criteria (manual): declining after a break shows the prompt; Save and Discard each give their documented result, which you can confirm by inspecting the database or the P11 view.
+    - Unit tests to add/run: none possible (Q10). Manual checklist.
+- **Phase verification:** session unit tests, REG, and the manual checklist.
+- **Completion gate:** all tasks verified, Q12 resolved, REG passes, report written.
+- **Report:** `reports/phases/P09.json`
+
+## Phase P10 — Interrupted-session recovery
+
+- **Status:** pending
+- **Objective:** If Kryos closes during a running session, keep its state and offer to resume it or start a new one on the next launch.
+- **Depends on:** P09
+- **Source requirements:** `docs/domain.md` §1 edge case "closed during a running session"; `docs/architecture.md` §Timer implementation guidance.
+- **Tasks:**
+  - [ ] **P10-T01 — Active-session snapshot persistence**
+    - Scope/deliverable: persist a snapshot (configuration, state, remaining time, cycles, notes) on every state change and on window close. Wall-clock timestamps are used only for restoring after a restart.
+    - Depends on: P09-T01
+    - Acceptance criteria:
+      - After every transition, the stored snapshot equals the in-memory state.
+      - Ending or saving a session clears the snapshot.
+    - Unit tests to add/run:
+      - `snapshot_written_on_transition`
+      - `snapshot_cleared_after_save_or_discard`
+      - `snapshot_round_trip`
+  - [ ] **P10-T02 — Restore on launch**
+    - Scope/deliverable:
+      - At startup, if a snapshot exists, the frontend asks "continue last session" or "start new".
+      - Continue restores the session paused, using the remaining time stored in the snapshot.
+      - Start new clears the snapshot.
+    - Depends on: P10-T01, P04-T05
+    - Acceptance criteria:
+      - Killing the app mid-focus and relaunching shows the prompt.
+      - Continue resumes with the stored remaining time.
+      - Start new opens an idle timer.
+    - Unit tests to add/run:
+      - `restore_returns_paused_state_with_remaining_time`
+      - `start_new_clears_snapshot`
+      - `corrupt_snapshot_is_discarded_with_logged_error`
+    - Manual check: kill the app and relaunch in `tauri dev`.
+- **Phase verification:** recovery unit tests, REG, and the manual kill-and-relaunch check.
+- **Completion gate:** all tasks verified, no blockers, REG passes, report written.
+- **Report:** `reports/phases/P10.json`
+
+## Phase P11 — History
+
+- **Status:** pending
+- **Objective:** List past saved time-block configurations alongside the suggested ones, and let the user start a session from any of them.
+- **Depends on:** P07, P09
+- **Source requirements:** `docs/domain.md` §2; `docs/architecture.md` §Backend (History).
+- **Tasks:**
+  - [ ] **P11-T01 — History query**
+    - Scope/deliverable: `modules/history/` provides a `history_list` command that returns saved and suggested configurations, newest first and labelled by source.
+    - Depends on: P07-T01
+    - Acceptance criteria: the list contains every saved and suggested configuration, ordered by `created_at` descending, each with its source.
+    - Unit tests to add/run:
+      - `history_lists_saved_and_suggested`
+      - `history_ordered_newest_first`
+      - `history_empty_when_no_configs`
+  - [ ] **P11-T02 — History UI**
+    - Scope/deliverable: a history view with a "start" action on each entry.
+    - Depends on: P11-T01, P07-T04
+    - Acceptance criteria (manual): saved configurations appear after a restart, and starting from an entry runs the timer with its durations.
+    - Unit tests to add/run: none possible (Q10). Manual checklist.
+- **Phase verification:** history unit tests, REG, and the manual checklist.
+- **Completion gate:** all tasks verified, Q7 confirmed, REG passes, report written.
+- **Report:** `reports/phases/P11.json`
+
+## Phase P12 — Preferences: themes and Zen mode
+
+- **Status:** pending
+- **Objective:** Offer the Helios, Selene and Eos themes as CSS tokens and a Zen mode, both persisted as preferences.
+- **Depends on:** P04, P06
+- **Source requirements:** `docs/domain.md` §0; `docs/architecture.md` §Desktop Behavior, §Backend (Preferences).
+- **Tasks:**
+  - [ ] **P12-T01 — Preferences repository and typed accessors**
+    - Scope/deliverable:
+      - `modules/preferences/` provides `Theme { Helios, Selene, Eos }` and a `zen_mode: bool` stored in the `preferences` table.
+      - Commands to get and set them.
+    - Depends on: P06-T02
+    - Acceptance criteria:
+      - Values persist across restarts.
+      - An unknown stored theme falls back to the default theme and logs an error.
+      - Setting an invalid theme returns a validation error.
+    - Unit tests to add/run:
+      - `theme_round_trip`
+      - `unknown_stored_theme_falls_back_to_default`
+      - `invalid_theme_rejected`
+      - `zen_mode_round_trip`
+  - [ ] **P12-T02 — Theme tokens**
+    - Scope/deliverable: `src/styles.css` defines one CSS custom-property set per theme, selected by a `data-theme` attribute, and replaces the template colours.
+    - Depends on: P12-T01; **final palette blocked by Q8**
+    - Acceptance criteria (manual): switching themes changes every view with no reload, and no view has hard-coded colours outside the tokens (`grep` for hex colours outside the token blocks).
+    - Unit tests to add/run: none possible (Q10). Verify with `bun run build`, a grep check and a manual check.
+  - [ ] **P12-T03 — Zen mode**
+    - Scope/deliverable: a toggle hides nonessential controls (the set proposed for Q9) without changing timer behaviour.
+    - Depends on: P12-T01, P04-T05
+    - Acceptance criteria (manual):
+      - Toggling Zen mode hides the agreed controls.
+      - The timer state, the time remaining and incoming Rust events are unaffected.
+      - The setting persists after a restart.
+    - Unit tests to add/run: none possible on the frontend (Q10). The persistence is covered by `zen_mode_round_trip`.
+- **Phase verification:** preferences unit tests, REG, and the manual checklist.
+- **Completion gate:** all tasks verified, Q8 and Q9 resolved, REG passes, report written.
+- **Report:** `reports/phases/P12.json`

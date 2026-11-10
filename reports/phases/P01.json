@@ -1,0 +1,151 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P01",
+  "phase_title": "Foundation and template removal",
+  "status": "completed",
+  "completed_at": "2026-11-10T01:59:43-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "a4e0547",
+  "summary": "Removed the Tauri greeting template. Added the backend feature-module skeleton, a serializable AppError ({code, message}) with unit tests, a fullscreen 'Kryos' main window, and a frontend bootstrap with a single typed invoke() wrapper. Changes are uncommitted on top of a4e0547.",
+  "tasks": [
+    {
+      "task_id": "P01-T01",
+      "title": "Remove the greeting template",
+      "status": "completed",
+      "acceptance_evidence": [
+        "`grep -rn greet src src-tauri/src index.html` returned no matches (exit 1).",
+        "`bun run build` exit 0; `cargo build --manifest-path src-tauri/Cargo.toml` exit 0.",
+        "Ran `bun run tauri dev`. swaymsg reported a window with name 'Kryos' and app_id 'kryos'. A screenshot showed only the centered 'Kryos' shell, with no logos or greeting form.",
+        "index.html <title> is 'Kryos'; tauri.conf.json productName and window title are 'Kryos'."
+      ],
+      "files_changed": [
+        "index.html",
+        "src/main.ts",
+        "src/styles.css",
+        "src/assets/tauri.svg (deleted)",
+        "src/assets/typescript.svg (deleted)",
+        "src/assets/vite.svg (deleted)",
+        "src-tauri/src/lib.rs",
+        "src-tauri/tauri.conf.json"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "Removal of template code adds no logic to unit test; verified by grep, both builds, and a launched-app check."
+    },
+    {
+      "task_id": "P01-T02",
+      "title": "Backend module skeleton",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Created modules/{timer,sessions,presets,history,preferences}/mod.rs, modules/mod.rs, infrastructure/mod.rs, and shared/mod.rs. lib.rs declares the modules, infrastructure and shared modules.",
+        "`cargo test --manifest-path src-tauri/Cargo.toml` exit 0; the build produced no warnings or errors about the module tree."
+      ],
+      "files_changed": [
+        "src-tauri/src/lib.rs",
+        "src-tauri/src/modules/mod.rs",
+        "src-tauri/src/modules/timer/mod.rs",
+        "src-tauri/src/modules/sessions/mod.rs",
+        "src-tauri/src/modules/presets/mod.rs",
+        "src-tauri/src/modules/history/mod.rs",
+        "src-tauri/src/modules/preferences/mod.rs",
+        "src-tauri/src/infrastructure/mod.rs",
+        "src-tauri/src/shared/mod.rs"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "The skeleton has no behaviour; verified by successful compilation and test run."
+    },
+    {
+      "task_id": "P01-T03",
+      "title": "Serializable application error",
+      "status": "completed",
+      "acceptance_evidence": [
+        "AppError::Validation serializes to {\"code\": <rule code>, \"message\": <message>}; AppError::Internal serializes to {\"code\": \"internal\", \"message\": \"An unexpected error occurred.\"} and logs the source via log::error!.",
+        "All 3 required unit tests pass."
+      ],
+      "files_changed": [
+        "src-tauri/src/shared/error.rs",
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+          "exit_code": 0,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "shared::error::tests::{validation_error_serializes_code_and_message, internal_error_hides_source_details, error_json_has_only_code_and_message_keys} ... ok; test result: ok. 3 passed; 0 failed; 0 ignored"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P01-T04",
+      "title": "Fullscreen at startup",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src-tauri/tauri.conf.json app.windows[0] has \"fullscreen\": true.",
+        "On launch via `bun run tauri dev` under Sway (Wayland, Fedora), swaymsg get_tree reported the 'Kryos' window with fullscreen_mode=1 and a 1920x1080 rect, matching the active output eDP-1 (1920x1080, scale 1.0). The screenshot showed no window decorations."
+      ],
+      "files_changed": [
+        "src-tauri/tauri.conf.json"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "Fullscreen is platform window behaviour and cannot be unit-tested; verified on a running app through the Sway compositor's window tree and a screenshot."
+    },
+    {
+      "task_id": "P01-T05",
+      "title": "Frontend skeleton and API-wrapper convention",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Added src/app/app.ts (startApp), src/shared/types/app-error.ts (AppError and isAppError, matching the Rust shape) and src/shared/utils/invoke.ts (invokeCommand, which turns rejections into an AppError). src/main.ts now only bootstraps the app and handles a missing #app root explicitly.",
+        "`bun run build` (tsc strict + vite) exit 0.",
+        "`grep -rn \"@tauri-apps/api/core\" src` matches only src/shared/utils/invoke.ts:1."
+      ],
+      "files_changed": [
+        "src/main.ts",
+        "src/app/app.ts",
+        "src/shared/types/app-error.ts",
+        "src/shared/utils/invoke.ts"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner is configured (plan Q10); verified with strict TypeScript compilation and a grep boundary check."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences reported. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 3 passed; bin and doc-tests: 0 tests. 2 dead_code warnings for AppError (no non-test caller yet)."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Pre-phase blocker resolved: the user installed the Tauri Linux dependencies (dbus-1 1.16.2, webkit2gtk-4.1 2.54.2) and Bun 1.4.4. The baseline before any changes was cargo test exit 0 (0 tests), bun run build exit 0, and cargo fmt --check exit 0.",
+    "Discrepancy D1 resolved: the main window now opens fullscreen."
+  ],
+  "remaining_risks": [
+    "AppError has no production caller until P02-T01, so `cargo build` reports 2 dead_code warnings.",
+    "log::error! has no logger configured, so internal error details are currently discarded rather than written anywhere. A log backend (for example tauri-plugin-log) is not part of any planned task yet.",
+    "Fullscreen was verified only on Linux/Sway. Other platforms and window managers are unverified.",
+    "productName changed from 'kryos' to 'Kryos', which changes bundle and installer names. The identifier com.ramxv.kryos is unchanged."
+  ]
+}
