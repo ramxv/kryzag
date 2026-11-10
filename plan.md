@@ -33,8 +33,8 @@
   - Q5 (resolved 2026-11-10 by the user): Reset is not allowed during the 10-second transition countdown.
   - Q6: Is saving a configuration (preset) a separate user action from saving a session? Both appear in `docs/domain.md` §1 Actions.
   - Q7 (resolved 2026-11-10 by the user): History shows past study sessions (saved runs). Saved and suggested time blocks stay available as the P07 preset chips.
-  - Q8: What are the colour palettes for Helios, Selene and Eos, and which theme is the default? [blocks P12-T02 final values]
-  - Q9: Which controls does Zen mode hide? [P12-T03 proposes a set for approval]
+  - Q8 (resolved 2026-11-10 by the user): the agent proposes the three palettes (Helios = warm sunlit light, Selene = cool moonlit dark, Eos = dawn rose/peach) for the user's review. The default follows the system: Helios when the OS is light, Selene when dark.
+  - Q9 (resolved 2026-11-10 by the user): Zen mode shows only the clock while a session runs. The name, phase, cycles, prompts and buttons are hidden, and controls fade back in on mouse move or a keypress. It is toggled with a button or the Z key.
   - Q10: Should a frontend unit-test runner (for example Vitest) be added? None is configured, so none is assumed.
   - Q11 (resolved 2026-11-10 by the user): session notes are dropped from scope (see P08), so the question no longer applies.
   - Q12 (resolved 2026-11-10 by the user): the session name is the "Session name" typed in the setup form; there is no separate prompt.
@@ -568,14 +568,14 @@
 
 ## Phase P12 — Preferences: themes and Zen mode
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P12.json`)
 - **Objective:** Offer the Helios, Selene and Eos themes as CSS tokens and a Zen mode, both persisted as preferences.
 - **Depends on:** P04, P06
 - **Source requirements:** `docs/domain.md` §0; `docs/architecture.md` §Desktop Behavior, §Backend (Preferences).
 - **Tasks:**
-  - [ ] **P12-T01 — Preferences repository and typed accessors**
+  - [x] **P12-T01 — Preferences repository and typed accessors**
     - Scope/deliverable:
-      - `modules/preferences/` provides `Theme { Helios, Selene, Eos }` and a `zen_mode: bool` stored in the `preferences` table.
+      - `modules/preferences/` provides a theme choice (`System` (the default, per Q8), `Helios`, `Selene`, `Eos`) and a `zen_mode: bool` stored in the `preferences` table.
       - Commands to get and set them.
     - Depends on: P06-T02
     - Acceptance criteria:
@@ -587,13 +587,13 @@
       - `unknown_stored_theme_falls_back_to_default`
       - `invalid_theme_rejected`
       - `zen_mode_round_trip`
-  - [ ] **P12-T02 — Theme tokens**
+  - [x] **P12-T02 — Theme tokens**
     - Scope/deliverable: `src/styles.css` defines one CSS custom-property set per theme, selected by a `data-theme` attribute, and replaces the template colours.
-    - Depends on: P12-T01; **final palette blocked by Q8**
+    - Depends on: P12-T01. Palettes per Q8.
     - Acceptance criteria (manual): switching themes changes every view with no reload, and no view has hard-coded colours outside the tokens (`grep` for hex colours outside the token blocks).
     - Unit tests to add/run: none possible (Q10). Verify with `bun run build`, a grep check and a manual check.
-  - [ ] **P12-T03 — Zen mode**
-    - Scope/deliverable: a toggle hides nonessential controls (the set proposed for Q9) without changing timer behaviour.
+  - [x] **P12-T03 — Zen mode**
+    - Scope/deliverable: a toggle (button or Z key) that, while a focus, break or countdown is running or paused, shows only the clock (Q9). Controls reveal on mouse move or a keypress. Decision prompts stay visible so the user can always act. Timer behaviour is unchanged.
     - Depends on: P12-T01, P04-T05
     - Acceptance criteria (manual):
       - Toggling Zen mode hides the agreed controls.

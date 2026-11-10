@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P12",
+  "phase_title": "Preferences: themes and Zen mode",
+  "status": "completed",
+  "completed_at": "2026-11-10T12:53:32-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "1766de4",
+  "summary": "Adds persisted preferences with three themes (Helios, Selene, Eos) and Zen mode. The user resolved Q8 and Q9 before implementation: the agent proposes the palettes, the default follows the system (Helios when light, Selene when dark), and Zen mode shows only the clock, with controls revealed on activity. The backend has preferences/{domain,repository,commands}.rs using the preferences table. The frontend has token sets per theme selected by data-theme on <html>, a Theme menu behind a gear button in the left sidebar on the idle screen, and Zen mode toggled by a button or the Z key. Changes are uncommitted on top of 1766de4.",
+  "tasks": [
+    {
+      "task_id": "P12-T01",
+      "title": "Preferences repository and typed accessors",
+      "status": "completed",
+      "acceptance_evidence": [
+        "ThemeChoice { System (default), Helios, Selene, Eos } and zen_mode: bool are stored as text in preferences (keys 'theme' and 'zen_mode') with an upsert. preferences_get, preferences_set_theme(theme: String) and preferences_set_zen_mode(enabled) are registered.",
+        "An unknown stored theme or zen_mode value falls back to its default and logs an error. An invalid theme passed to the command returns validation code 'preferences.invalid_theme'; the command takes a String, so this is an AppError rather than a deserialization failure.",
+        "Persistence across restarts: the user's checklist steps 2 and 6 passed, and the user's database (read-only) contains theme = 'helios' and zen_mode = 'true', both of which only the UI writes. These final values differ from the checklist's end state (Eos in step 2, Zen off in step 6), which is consistent with the user changing them again afterwards; the user reported all steps pass. Turning Zen off and persisting it is also covered by zen_mode_round_trip."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/preferences/domain.rs",
+        "src-tauri/src/modules/preferences/repository.rs",
+        "src-tauri/src/modules/preferences/commands.rs",
+        "src-tauri/src/modules/preferences/mod.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml preferences",
+          "exit_code": 0,
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 8 passed; 146 filtered out': parses_every_choice_and_round_trips_text, invalid_theme_rejected, defaults_follow_system_without_zen, empty_table_loads_defaults, theme_round_trip, zen_mode_round_trip, unknown_stored_theme_falls_back_to_default, saving_one_preference_keeps_the_other ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P12-T02",
+      "title": "Theme tokens",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src/styles.css replaces the template colours with three token sets: Helios (:root and [data-theme=helios], light), Selene (dark) and Eos (light, terracotta accent). Each sets color-scheme. A prefers-color-scheme fallback applies Selene before a theme is set. applyTheme() resolves 'system' through matchMedia and follows OS changes.",
+        "Contrast (WCAG ratios computed by the agent): text/bg 13.3 / 15.0 / 12.0; muted/bg 5.1 / 6.3 / 4.9; accent-text/accent 13.3 / 15.0 / 4.7; danger/bg 6.3 / 8.4 / 6.6, for Helios / Selene / Eos.",
+        "Hard-coded colour check: `awk 'NR>=66' src/styles.css | grep -cE '#[0-9a-fA-F]{3,8}\\b|rgba?\\('` returns 0 (lines 1–65 are the token blocks), and no 6-digit hex colours appear in src/**/*.ts.",
+        "Agent screenshots: the idle screen in each theme, captured from throwaway databases under the scratchpad (XDG_DATA_HOME) with the theme preset, so the user's data was not touched. Each instance loaded its stored theme at startup.",
+        "Manual: the user confirmed switching applies to every view with no reload, and 'Follow system' matches the OS."
+      ],
+      "files_changed": [
+        "src/styles.css",
+        "src/modules/preferences/preferences.ts",
+        "src/modules/preferences/preferences.api.ts",
+        "src/modules/preferences/preferences.types.ts",
+        "src/modules/timer/timer.ts"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "CSS and DOM theming have no frontend test runner (plan Q10). Verified by `bun run build`, the colour grep, contrast calculations, screenshots and the user's manual check."
+    },
+    {
+      "task_id": "P12-T03",
+      "title": "Zen mode",
+      "status": "completed",
+      "acceptance_evidence": [
+        "bindZenMode: a Zen button (aria-pressed) among the controls, shown only while timed, plus the Z key (ignored while typing or with modifier keys). With <html data-zen=on> and the run view marked data-timed (running or paused), the name, phase, cycles and prompt fade to 0 opacity, and the controls are hidden and inactive until pointer or key activity sets data-reveal for 3 s. The cursor hides while unrevealed. Decision states are not marked timed, so their prompts and buttons always show.",
+        "Zen mode is purely CSS and DOM attributes; no timer command or Rust state changes. The user confirmed the clock kept running and pause/resume worked in Zen (steps 3–4), the countdown showed only the clock while the skip-break prompt showed normally (step 5), and Zen persisted across a restart and turned off with Z (step 6)."
+      ],
+      "files_changed": [
+        "src/modules/preferences/preferences.ts",
+        "src/modules/timer/timer.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner (plan Q10). Persistence is covered by zen_mode_round_trip; the behaviour was verified by the user's manual checklist."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 154,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 154 passed (146 before this phase); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded; `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Q8 resolved by the user: the agent proposes the palettes, and the default follows the system (Helios when light, Selene when dark).",
+    "Q9 resolved by the user: Zen mode shows only the clock, with controls revealed on activity. The agent kept decision prompts visible so the user can never get stuck.",
+    "The template's grey light/dark colours were replaced by theme tokens, as the user's own stylesheet comment anticipated."
+  ],
+  "remaining_risks": [
+    "Strong-border colours are decorative and sit at about 1.7–2.2:1 contrast, similar to the previous design (about 1.9:1). They are below WCAG 1.4.11's 3:1 for component outlines, though the inputs also have backgrounds and labels.",
+    "The theme is applied after preferences load, so a stored non-system theme can briefly flash the system colours on startup.",
+    "Zen mode hides text with opacity, so screen readers still announce it. The aria-live clock is set to off, so the countdown itself is not announced.",
+    "Only the idle screen was captured in screenshots for all three themes; the other views were checked only through the user's manual run."
+  ]
+}
