@@ -1,11 +1,26 @@
+/* Design tokens. Themes (Helios, Selene, Eos) will redefine these. */
 :root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
+  --color-bg: #f5f4f1;
+  --color-surface: #ffffff;
+  --color-text: #1c1c1e;
+  --color-muted: #6b6b70;
+  --color-border: #e4e2dd;
+  --color-border-strong: #b9b7b1;
+  --color-accent: #1c1c1e;
+  --color-accent-text: #f5f4f1;
+  --color-danger: #b3261e;
+  --radius-tile: 18px;
+  --radius-pill: 999px;
+  --ease: 160ms ease;
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Cantarell,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--color-text);
+  background-color: var(--color-bg);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -16,13 +31,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+    --color-bg: #141416;
+    --color-surface: #1c1c1f;
+    --color-text: #ececee;
+    --color-muted: #9a9aa1;
+    --color-border: #2b2b30;
+    --color-border-strong: #4a4a52;
+    --color-accent: #ececee;
+    --color-accent-text: #141416;
+    --color-danger: #ff8a80;
   }
 }
 
 body {
   margin: 0;
+  background-color: var(--color-bg);
 }
 
 #app {
@@ -36,54 +59,206 @@ body {
   display: none !important;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+input,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    border-color var(--ease),
+    background-color var(--ease),
+    opacity var(--ease);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--color-muted);
+  outline-offset: 2px;
+}
+
+.button-primary {
+  padding: 0.8rem 1.5rem;
+  border: none;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.button-primary:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.button-primary:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Setup */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  width: min(26rem, calc(100vw - 3rem));
+}
+
+.setup-name input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.25rem 0;
+  border: none;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font-size: 1.75rem;
+  font-weight: 500;
+  text-align: center;
+  transition: border-color var(--ease);
+}
+
+.setup-name input::placeholder {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.setup-name input:hover {
+  border-bottom-color: var(--color-border);
+}
+
+.setup-name input:focus {
+  outline: none;
+  border-bottom-color: var(--color-border-strong);
+}
+
+.setup-name input[aria-invalid="true"] {
+  border-bottom-color: var(--color-danger);
+}
+
+.setup-blocks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 26rem) {
+  .setup-blocks {
+    grid-template-columns: 1fr;
+  }
+}
+
+.duration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1rem 0.5rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-tile);
+  background: var(--color-surface);
+  transition: border-color var(--ease);
+}
+
+.duration:focus-within {
+  border-color: var(--color-border-strong);
+}
+
+.duration[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+.duration-label {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: text;
+}
+
+.duration-control {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.duration-input {
+  width: 5ch;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 2.25rem;
+  font-weight: 300;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.duration-input:focus {
+  outline: none;
+}
+
+.stepper {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: none;
+  color: var(--color-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  opacity: 0.45;
+}
+
+.duration:hover .stepper,
+.duration:focus-within .stepper {
+  opacity: 1;
+}
+
+.stepper:hover {
+  background: var(--color-border);
+  color: var(--color-text);
+}
+
+.setup-hint {
+  min-height: 1.5rem;
+  margin: -0.75rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.setup-hint[data-tone="error"] {
+  color: var(--color-danger);
+}
+
+/* Running timer */
+
 .timer {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1rem;
   text-align: center;
-}
-
-.timer-setup {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-  min-width: 18rem;
-}
-
-.field {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border: none;
-  padding: 0;
-  margin: 0;
-}
-
-.field legend,
-.field > span {
-  min-width: 4rem;
-  text-align: left;
-  float: left;
-}
-
-.duration input {
-  width: 4rem;
-}
-
-input,
-button {
-  font: inherit;
-  padding: 0.4rem 0.6rem;
-  border-radius: 6px;
-  border: 1px solid #8888;
-  background: transparent;
-  color: inherit;
-}
-
-button {
-  cursor: pointer;
 }
 
 .timer-name,
@@ -93,13 +268,15 @@ button {
   margin: 0;
 }
 
-.timer-phase {
-  opacity: 0.75;
+.timer-phase,
+.timer-cycles {
+  color: var(--color-muted);
 }
 
 .timer-clock {
   margin: 0;
   font-size: 6rem;
+  font-weight: 300;
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -114,5 +291,5 @@ button {
 .timer-error {
   min-height: 1.5rem;
   margin: 0;
-  color: #c0392b;
+  color: var(--color-danger);
 }

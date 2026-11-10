@@ -10,6 +10,7 @@ import {
   skipBreak,
   startTimer,
 } from "./timer.api";
+import { SETUP_TEMPLATE, bindSetup } from "./timer-setup";
 import type { TimerSnapshot } from "./timer.types";
 
 type Action =
@@ -34,23 +35,7 @@ const RENDER_INTERVAL_MS = 200;
 
 const TEMPLATE = `
   <section class="timer">
-    <form class="timer-setup" data-ref="setup" novalidate>
-      <label class="field">
-        <span>Name</span>
-        <input name="name" type="text" maxlength="80" value="Study" required />
-      </label>
-      <fieldset class="field duration">
-        <legend>Focus</legend>
-        <input name="focusMinutes" type="number" min="0" step="1" value="50" aria-label="Focus minutes" /> min
-        <input name="focusSeconds" type="number" min="0" max="59" step="1" value="0" aria-label="Focus seconds" /> s
-      </fieldset>
-      <fieldset class="field duration">
-        <legend>Break</legend>
-        <input name="breakMinutes" type="number" min="0" step="1" value="10" aria-label="Break minutes" /> min
-        <input name="breakSeconds" type="number" min="0" max="59" step="1" value="0" aria-label="Break seconds" /> s
-      </fieldset>
-      <button type="submit">Start</button>
-    </form>
+    ${SETUP_TEMPLATE}
 
     <div class="timer-run" data-ref="run" hidden>
       <p class="timer-name" data-ref="name"></p>
@@ -109,13 +94,7 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
     }
   };
 
-  refs.setup.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const request = readSetup(refs.setup);
-    if (typeof request === "string") {
-      refs.error.textContent = request;
-      return;
-    }
+  bindSetup(refs.setup, (request) => {
     void run(() => startTimer(request));
   });
 
@@ -171,53 +150,6 @@ function collectRefs(root: HTMLElement): Refs {
       end: button("end"),
     },
   };
-}
-
-/** Returns a start request, or a message explaining why the input is invalid. */
-function readSetup(form: HTMLFormElement): StartRequestOrError {
-  const data = new FormData(form);
-  const name = String(data.get("name") ?? "").trim();
-  const focusSeconds = toSeconds(data.get("focusMinutes"), data.get("focusSeconds"));
-  const breakSeconds = toSeconds(data.get("breakMinutes"), data.get("breakSeconds"));
-
-  if (!name) {
-    return "The time block needs a name.";
-  }
-  if (focusSeconds === null || breakSeconds === null) {
-    return "Durations must be whole minutes and seconds (0–59).";
-  }
-  if (focusSeconds === 0) {
-    return "The focus block must be longer than zero.";
-  }
-  if (breakSeconds === 0) {
-    return "The break block must be longer than zero.";
-  }
-  if (focusSeconds <= breakSeconds) {
-    return "The focus block must be longer than the break block.";
-  }
-  return { name, focusSeconds, breakSeconds };
-}
-
-type StartRequestOrError =
-  | { name: string; focusSeconds: number; breakSeconds: number }
-  | string;
-
-function toSeconds(
-  minutesRaw: FormDataEntryValue | null,
-  secondsRaw: FormDataEntryValue | null,
-): number | null {
-  const minutes = Number(minutesRaw || 0);
-  const seconds = Number(secondsRaw || 0);
-  if (
-    !Number.isInteger(minutes) ||
-    !Number.isInteger(seconds) ||
-    minutes < 0 ||
-    seconds < 0 ||
-    seconds > 59
-  ) {
-    return null;
-  }
-  return minutes * 60 + seconds;
 }
 
 function render(refs: Refs, snapshot: TimerSnapshot): void {
