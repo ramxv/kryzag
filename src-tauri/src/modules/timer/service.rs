@@ -1,13 +1,16 @@
 //! Timer orchestration: owns the domain [`Timer`], reads the clock, applies
 //! overdue deadlines before every command, and builds snapshots for the UI.
 
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::domain::{Phase, Timer, TimerEffect, TimerError, TimerState};
+use super::domain::{
+    IntervalKind, IntervalOutcome, Phase, Timer, TimerEffect, TimerError, TimerState,
+};
 use crate::modules::presets::domain::{ConfigSource, TimeBlockConfig};
 use crate::shared::error::AppError;
+use crate::shared::time;
 
 /// Event carrying a [`TimerSnapshot`] whenever the timer should be re-rendered.
 pub const STATE_EVENT: &str = "timer://state";
@@ -15,9 +18,12 @@ pub const STATE_EVENT: &str = "timer://state";
 /// While a phase is running, publish at least this often.
 const HEARTBEAT: Duration = Duration::from_secs(1);
 
-/// Monotonic time source. A trait so tests can control time without sleeping.
+/// Time source. A trait so tests can control time without sleeping.
+/// `now` is monotonic and drives the timer; `wall_now` is only used to stamp
+/// persisted records.
 pub trait Clock: Send {
     fn now(&self) -> Instant;
+    fn wall_now(&self) -> SystemTime;
 }
 
 pub struct SystemClock;
@@ -26,6 +32,33 @@ impl Clock for SystemClock {
     fn now(&self) -> Instant {
         Instant::now()
     }
+
+    fn wall_now(&self) -> SystemTime {
+        SystemTime::now()
+    }
+}
+
+/// A finished session ready to be saved: configuration snapshot, UTC
+/// timestamps, completion, and its measured intervals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionRecord {
+    pub preset_id: Option<i64>,
+    pub name: String,
+    pub focus_seconds: u32,
+    pub break_seconds: u32,
+    pub started_at: String,
+    pub ended_at: String,
+    pub completed: bool,
+    pub intervals: Vec<IntervalRow>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IntervalRow {
+    pub kind: IntervalKind,
+    pub started_at: String,
+    pub ended_at: String,
+    pub elapsed_seconds: u64,
+    pub outcome: IntervalOutcome,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -74,6 +107,13 @@ pub struct TimerService<C: Clock> {
     pending_effects: Vec<TimerEffect>,
     /// Status, phase and time of the last snapshot published by [`Self::tick`].
     last_published: Option<(TimerStatus, Option<Phase>, Instant)>,
+    /// The saved preset the session started from, if any.
+    preset_id: Option<i64>,
+    /// Monotonic and wall-clock time captured together at session start, used
+    /// to turn monotonic instants into UTC timestamps.
+    anchor: Option<(Instant, SystemTime)>,
+    /// When the user ended the session.
+    ended_at: Option<Instant>,
 }
 
 impl<C: Clock> TimerService<C> {
@@ -83,6 +123,9 @@ impl<C: Clock> TimerService<C> {
             clock,
             pending_effects: Vec::new(),
             last_published: None,
+            preset_id: None,
+            anchor: None,
+            ended_at: None,
         }
     }
 
@@ -101,10 +144,36 @@ impl<C: Clock> TimerService<C> {
         self.start_config(config)
     }
 
-    /// Starts a session from an already validated configuration, such as a
-    /// saved preset.
+    /// Starts a session from an already validated configuration.
     pub fn start_config(&mut self, config: TimeBlockConfig) -> Result<TimerUpdate, AppError> {
-        self.command(|timer, now| timer.start(config, now))
+        self.begin(config, None)
+    }
+
+    /// Starts a session from a saved preset, remembering its id for history.
+    pub fn start_preset(
+        &mut self,
+        preset_id: i64,
+        config: TimeBlockConfig,
+    ) -> Result<TimerUpdate, AppError> {
+        self.begin(config, Some(preset_id))
+    }
+
+    fn begin(
+        &mut self,
+        config: TimeBlockConfig,
+        preset_id: Option<i64>,
+    ) -> Result<TimerUpdate, AppError> {
+        let wall = self.clock.wall_now();
+        let mut started = None;
+        let update = self.command(|timer, now| {
+            timer.start(config, now)?;
+            started = Some(now);
+            Ok(())
+        })?;
+        self.preset_id = preset_id;
+        self.anchor = started.map(|now| (now, wall));
+        self.ended_at = None;
+        Ok(update)
     }
 
     pub fn pause(&mut self) -> Result<TimerUpdate, AppError> {
@@ -120,7 +189,7 @@ impl<C: Clock> TimerService<C> {
     }
 
     pub fn skip_break(&mut self) -> Result<TimerUpdate, AppError> {
-        self.command(|timer, _| timer.skip_break())
+        self.command(Timer::skip_break)
     }
 
     /// "Continue": resumes a paused countdown, or starts another cycle after a
@@ -134,10 +203,84 @@ impl<C: Clock> TimerService<C> {
 
     /// "End": ends from a paused countdown, or declines another cycle.
     pub fn end_session(&mut self) -> Result<TimerUpdate, AppError> {
-        self.command(|timer, _| match timer.state() {
-            TimerState::CountdownPausedDecision { .. } => timer.countdown_end(),
-            _ => timer.decline(),
+        let mut ended = None;
+        let update = self.command(|timer, now| {
+            match timer.state() {
+                TimerState::CountdownPausedDecision { .. } => timer.countdown_end(),
+                _ => timer.decline(),
+            }?;
+            ended = Some(now);
+            Ok(())
+        })?;
+        self.ended_at = ended;
+        Ok(update)
+    }
+
+    /// The ended session, ready to save. Only available while the timer waits
+    /// for the save-or-discard choice.
+    pub fn session_record(&self) -> Result<SessionRecord, AppError> {
+        self.timer.require_save_or_discard("save the session")?;
+        let config = self
+            .timer
+            .config()
+            .ok_or_else(|| AppError::internal("ended session without a configuration"))?;
+        let ended_at = self
+            .ended_at
+            .ok_or_else(|| AppError::internal("ended session without an end time"))?;
+        let started_at = self
+            .anchor
+            .map(|(at, _)| at)
+            .ok_or_else(|| AppError::internal("ended session without a start time"))?;
+
+        Ok(SessionRecord {
+            preset_id: self.preset_id,
+            name: config.name().to_owned(),
+            focus_seconds: config.focus_seconds(),
+            break_seconds: config.break_seconds(),
+            started_at: self.wall_text(started_at),
+            ended_at: self.wall_text(ended_at),
+            completed: self.timer.is_completed(),
+            intervals: self
+                .timer
+                .intervals()
+                .iter()
+                .map(|interval| IntervalRow {
+                    kind: interval.kind,
+                    started_at: self.wall_text(interval.started_at),
+                    ended_at: self.wall_text(interval.ended_at),
+                    elapsed_seconds: interval.elapsed.as_secs(),
+                    outcome: interval.outcome,
+                })
+                .collect(),
         })
+    }
+
+    /// Ends the save-or-discard step (after saving, or to discard) and returns
+    /// to an idle timer ready for a new session.
+    pub fn finish_session(&mut self) -> Result<TimerUpdate, AppError> {
+        self.command(|timer, _| timer.finish())?;
+        debug_assert_eq!(self.timer.state(), &TimerState::Ended);
+        self.timer = Timer::new();
+        self.preset_id = None;
+        self.anchor = None;
+        self.ended_at = None;
+        let now = self.clock.now();
+        Ok(self.update(now))
+    }
+
+    /// Converts a monotonic instant from this session into UTC text.
+    fn wall_text(&self, at: Instant) -> String {
+        let wall = match self.anchor {
+            Some((anchor_at, anchor_wall)) => match at.checked_duration_since(anchor_at) {
+                Some(after) => anchor_wall + after,
+                None => anchor_wall - anchor_at.duration_since(at),
+            },
+            None => self.clock.wall_now(),
+        };
+        let seconds = wall
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
+        time::format_utc(seconds)
     }
 
     /// Called periodically by the runtime. Returns an update to publish when the
@@ -228,27 +371,38 @@ impl<C: Clock> TimerService<C> {
 #[cfg(test)]
 pub(crate) mod testing {
     use std::sync::{Arc, Mutex};
-    use std::time::{Duration, Instant};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use super::Clock;
 
-    /// Clock that only moves when a test advances it.
+    /// Wall-clock reading at a FakeClock's creation: 2026-11-10T08:00:00Z.
+    pub(crate) const FAKE_WALL_START: u64 = 1_794_297_600;
+
+    /// Clock that only moves when a test advances it. Monotonic and wall time
+    /// move together.
     #[derive(Clone)]
-    pub(crate) struct FakeClock(Arc<Mutex<Instant>>);
+    pub(crate) struct FakeClock(Arc<Mutex<(Instant, SystemTime)>>);
 
     impl FakeClock {
         pub(crate) fn new() -> Self {
-            Self(Arc::new(Mutex::new(Instant::now())))
+            let wall = UNIX_EPOCH + Duration::from_secs(FAKE_WALL_START);
+            Self(Arc::new(Mutex::new((Instant::now(), wall))))
         }
 
         pub(crate) fn advance(&self, by: Duration) {
-            *self.0.lock().unwrap() += by;
+            let mut times = self.0.lock().unwrap();
+            times.0 += by;
+            times.1 += by;
         }
     }
 
     impl Clock for FakeClock {
         fn now(&self) -> Instant {
-            *self.0.lock().unwrap()
+            self.0.lock().unwrap().0
+        }
+
+        fn wall_now(&self) -> SystemTime {
+            self.0.lock().unwrap().1
         }
     }
 }

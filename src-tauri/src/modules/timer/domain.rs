@@ -51,6 +51,41 @@ pub enum TimerState {
     Ended,
 }
 
+/// A focus or break interval that has ended, as recorded for history.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntervalKind {
+    Focus,
+    Break,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntervalOutcome {
+    /// Ran until its deadline.
+    Completed,
+    /// The break was skipped before its deadline.
+    Skipped,
+}
+
+/// An ended interval. `elapsed` is the measured active time: pauses are
+/// excluded, and time spent before a reset is discarded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IntervalRecord {
+    pub kind: IntervalKind,
+    pub started_at: Instant,
+    pub ended_at: Instant,
+    pub elapsed: Duration,
+    pub outcome: IntervalOutcome,
+}
+
+/// The interval in progress while in Focus or Break (running or paused).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ActiveInterval {
+    kind: IntervalKind,
+    started_at: Instant,
+    elapsed: Duration,
+    running_since: Option<Instant>,
+}
+
 /// Side effects the domain asks the application to perform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TimerEffect {
@@ -89,6 +124,8 @@ pub struct Timer {
     config: Option<TimeBlockConfig>,
     state: TimerState,
     completed_cycles: u32,
+    intervals: Vec<IntervalRecord>,
+    active: Option<ActiveInterval>,
 }
 
 impl Default for Timer {
@@ -103,7 +140,14 @@ impl Timer {
             config: None,
             state: TimerState::Idle,
             completed_cycles: 0,
+            intervals: Vec::new(),
+            active: None,
         }
+    }
+
+    /// Focus and break intervals that have ended, oldest first.
+    pub fn intervals(&self) -> &[IntervalRecord] {
+        &self.intervals
     }
 
     pub fn state(&self) -> &TimerState {
@@ -144,6 +188,7 @@ impl Timer {
             phase: Phase::Focus,
             ends_at: now + focus,
         };
+        self.begin_interval(IntervalKind::Focus, now);
         Ok(())
     }
 
@@ -159,16 +204,21 @@ impl Timer {
             self.state = match phase {
                 Phase::Focus => {
                     effects.push(TimerEffect::FocusCompleted);
+                    self.end_interval(ends_at, IntervalOutcome::Completed);
                     TimerState::Running {
                         phase: Phase::TransitionCountdown,
                         ends_at: ends_at + TRANSITION_COUNTDOWN,
                     }
                 }
-                Phase::TransitionCountdown => TimerState::Running {
-                    phase: Phase::Break,
-                    ends_at: ends_at + self.break_duration(),
-                },
+                Phase::TransitionCountdown => {
+                    self.begin_interval(IntervalKind::Break, ends_at);
+                    TimerState::Running {
+                        phase: Phase::Break,
+                        ends_at: ends_at + self.break_duration(),
+                    }
+                }
                 Phase::Break => {
+                    self.end_interval(ends_at, IntervalOutcome::Completed);
                     self.completed_cycles += 1;
                     TimerState::AwaitingDecision
                 }
@@ -183,6 +233,7 @@ impl Timer {
             return Err(self.invalid("pause"));
         };
         let remaining = ends_at.saturating_duration_since(now);
+        self.stop_clock(now);
         self.state = match phase {
             Phase::TransitionCountdown => TimerState::CountdownPausedDecision { remaining },
             Phase::Focus | Phase::Break => TimerState::Paused { phase, remaining },
@@ -199,6 +250,9 @@ impl Timer {
             phase,
             ends_at: now + remaining,
         };
+        if let Some(active) = &mut self.active {
+            active.running_since = Some(now);
+        }
         Ok(())
     }
 
@@ -252,12 +306,18 @@ impl Timer {
                 ends_at: now + full,
             }
         };
+        // The interval starts over: time spent before the reset is discarded.
+        if let Some(active) = &mut self.active {
+            active.started_at = now;
+            active.elapsed = Duration::ZERO;
+            active.running_since = (!paused).then_some(now);
+        }
         Ok(())
     }
 
     /// Break (running or paused) → AwaitingDecision. The cycle counts as
     /// completed (decision Q4).
-    pub fn skip_break(&mut self) -> Result<(), TimerError> {
+    pub fn skip_break(&mut self, now: Instant) -> Result<(), TimerError> {
         let in_break = matches!(
             self.state,
             TimerState::Running {
@@ -269,6 +329,7 @@ impl Timer {
             }
         );
         self.require(in_break, "skip the break")?;
+        self.end_interval(now, IntervalOutcome::Skipped);
         self.completed_cycles += 1;
         self.state = TimerState::AwaitingDecision;
         Ok(())
@@ -284,6 +345,7 @@ impl Timer {
             phase: Phase::Focus,
             ends_at: now + self.focus_duration(),
         };
+        self.begin_interval(IntervalKind::Focus, now);
         Ok(())
     }
 
@@ -297,6 +359,11 @@ impl Timer {
         Ok(())
     }
 
+    /// Fails unless the timer is waiting for the save-or-discard choice.
+    pub fn require_save_or_discard(&self, command: &'static str) -> Result<(), TimerError> {
+        self.require(matches!(self.state, TimerState::SaveOrDiscard), command)
+    }
+
     /// SaveOrDiscard → Ended, once the save or discard choice has been handled.
     pub fn finish(&mut self) -> Result<(), TimerError> {
         self.require(
@@ -305,6 +372,37 @@ impl Timer {
         )?;
         self.state = TimerState::Ended;
         Ok(())
+    }
+
+    fn begin_interval(&mut self, kind: IntervalKind, at: Instant) {
+        self.active = Some(ActiveInterval {
+            kind,
+            started_at: at,
+            elapsed: Duration::ZERO,
+            running_since: Some(at),
+        });
+    }
+
+    /// Adds the running stretch, if any, to the active interval's elapsed time.
+    fn stop_clock(&mut self, at: Instant) {
+        if let Some(active) = &mut self.active {
+            if let Some(since) = active.running_since.take() {
+                active.elapsed += at.saturating_duration_since(since);
+            }
+        }
+    }
+
+    fn end_interval(&mut self, at: Instant, outcome: IntervalOutcome) {
+        self.stop_clock(at);
+        if let Some(active) = self.active.take() {
+            self.intervals.push(IntervalRecord {
+                kind: active.kind,
+                started_at: active.started_at,
+                ended_at: at,
+                elapsed: active.elapsed,
+                outcome,
+            });
+        }
     }
 
     fn require(&self, allowed: bool, command: &'static str) -> Result<(), TimerError> {
@@ -861,7 +959,7 @@ mod tests {
         let t0 = Instant::now();
         let mut timer = in_break(t0);
 
-        timer.skip_break().unwrap();
+        timer.skip_break(break_start(t0) + SEC).unwrap();
 
         assert_eq!(timer.state(), &TimerState::AwaitingDecision);
     }
@@ -872,7 +970,7 @@ mod tests {
         let mut timer = in_break(t0);
         timer.pause(break_start(t0) + SEC).unwrap();
 
-        timer.skip_break().unwrap();
+        timer.skip_break(break_start(t0) + SEC).unwrap();
 
         assert_eq!(timer.state(), &TimerState::AwaitingDecision);
     }
@@ -883,12 +981,12 @@ mod tests {
         let mut timer = started(t0);
         let before = timer.clone();
 
-        assert!(timer.skip_break().is_err());
+        assert!(timer.skip_break(t0 + SEC).is_err());
         assert_eq!(timer, before);
 
         let mut countdown = in_countdown(t0);
         let before = countdown.clone();
-        assert!(countdown.skip_break().is_err());
+        assert!(countdown.skip_break(t0 + FOCUS + SEC).is_err());
         assert_eq!(countdown, before);
     }
 
@@ -968,7 +1066,7 @@ mod tests {
         let t0 = Instant::now();
         let mut timer = in_break(t0);
 
-        timer.skip_break().unwrap();
+        timer.skip_break(break_start(t0) + SEC).unwrap();
         timer.decline().unwrap();
 
         // Decision Q4: a cycle whose break was skipped counts as completed.
@@ -1011,7 +1109,7 @@ mod tests {
             Command::Pause => timer.pause(now),
             Command::Resume => timer.resume(now),
             Command::Reset => timer.reset(now),
-            Command::SkipBreak => timer.skip_break(),
+            Command::SkipBreak => timer.skip_break(now),
             Command::CountdownContinue => timer.countdown_continue(now),
             Command::CountdownEnd => timer.countdown_end(),
             Command::ContinueSession => timer.continue_session(now),
@@ -1120,6 +1218,138 @@ mod tests {
             })
         ));
         assert_eq!(timer, before);
+    }
+
+    // P09 — interval log
+
+    fn log(timer: &Timer) -> Vec<(IntervalKind, Duration, IntervalOutcome)> {
+        timer
+            .intervals()
+            .iter()
+            .map(|i| (i.kind, i.elapsed, i.outcome))
+            .collect()
+    }
+
+    #[test]
+    fn interval_log_records_completed_focus_and_break() {
+        let t0 = Instant::now();
+        let mut timer = awaiting_decision(t0);
+
+        assert_eq!(
+            log(&timer),
+            vec![
+                (IntervalKind::Focus, FOCUS, IntervalOutcome::Completed),
+                (IntervalKind::Break, BREAK, IntervalOutcome::Completed),
+            ]
+        );
+        let focus = timer.intervals()[0];
+        assert_eq!((focus.started_at, focus.ended_at), (t0, t0 + FOCUS));
+        let brk = timer.intervals()[1];
+        assert_eq!(
+            (brk.started_at, brk.ended_at),
+            (break_start(t0), break_start(t0) + BREAK)
+        );
+        // The countdown is not an interval.
+        timer.decline().unwrap();
+        assert_eq!(timer.intervals().len(), 2);
+    }
+
+    #[test]
+    fn pauses_are_excluded_from_measured_time() {
+        let t0 = Instant::now();
+        let mut timer = started(t0);
+        timer.pause(t0 + 100 * SEC).unwrap();
+        timer.resume(t0 + 400 * SEC).unwrap();
+
+        timer.advance(t0 + 300 * SEC + FOCUS);
+
+        assert_eq!(
+            log(&timer)[0],
+            (IntervalKind::Focus, FOCUS, IntervalOutcome::Completed)
+        );
+        assert_eq!(timer.intervals()[0].ended_at, t0 + 300 * SEC + FOCUS);
+    }
+
+    #[test]
+    fn skipped_break_records_partial_time() {
+        let t0 = Instant::now();
+        let mut timer = in_break(t0);
+
+        timer.skip_break(break_start(t0) + 90 * SEC).unwrap();
+
+        assert_eq!(
+            log(&timer)[1],
+            (IntervalKind::Break, 90 * SEC, IntervalOutcome::Skipped)
+        );
+    }
+
+    #[test]
+    fn skipping_a_paused_break_does_not_count_the_pause() {
+        let t0 = Instant::now();
+        let mut timer = in_break(t0);
+        timer.pause(break_start(t0) + 30 * SEC).unwrap();
+
+        timer.skip_break(break_start(t0) + 500 * SEC).unwrap();
+
+        assert_eq!(log(&timer)[1].1, 30 * SEC);
+    }
+
+    #[test]
+    fn reset_discards_time_already_spent() {
+        let t0 = Instant::now();
+        let mut timer = started(t0);
+        timer.reset(t0 + 600 * SEC).unwrap();
+
+        timer.advance(t0 + 600 * SEC + FOCUS);
+
+        // Only the full focus after the reset counts, and it starts at the reset.
+        assert_eq!(log(&timer)[0].1, FOCUS);
+        assert_eq!(timer.intervals()[0].started_at, t0 + 600 * SEC);
+    }
+
+    #[test]
+    fn reset_while_paused_discards_time_and_stays_paused() {
+        let t0 = Instant::now();
+        let mut timer = in_break(t0);
+        timer.pause(break_start(t0) + 120 * SEC).unwrap();
+        timer.reset(break_start(t0) + 200 * SEC).unwrap();
+        timer.resume(break_start(t0) + 300 * SEC).unwrap();
+
+        timer.skip_break(break_start(t0) + 330 * SEC).unwrap();
+
+        // 120s before the reset are dropped; the paused gap never counts.
+        assert_eq!(log(&timer)[1].1, 30 * SEC);
+        assert_eq!(timer.intervals()[1].started_at, break_start(t0) + 200 * SEC);
+    }
+
+    #[test]
+    fn continue_starts_a_new_focus_interval() {
+        let t0 = Instant::now();
+        let mut timer = awaiting_decision(t0);
+        let second = break_start(t0) + BREAK + 5 * SEC;
+        timer.continue_session(second).unwrap();
+
+        timer.advance(second + FOCUS);
+
+        assert_eq!(timer.intervals().len(), 3);
+        assert_eq!(timer.intervals()[2].kind, IntervalKind::Focus);
+        assert_eq!(timer.intervals()[2].started_at, second);
+    }
+
+    #[test]
+    fn late_advance_records_intervals_at_their_deadlines() {
+        let t0 = Instant::now();
+        let mut timer = started(t0);
+
+        timer.advance(break_start(t0) + BREAK + 3600 * SEC);
+
+        assert_eq!(
+            log(&timer),
+            vec![
+                (IntervalKind::Focus, FOCUS, IntervalOutcome::Completed),
+                (IntervalKind::Break, BREAK, IntervalOutcome::Completed),
+            ]
+        );
     }
 
     #[test]

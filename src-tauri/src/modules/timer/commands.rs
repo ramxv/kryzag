@@ -129,7 +129,9 @@ pub fn timer_start_preset(
     preset_id: i64,
 ) -> Result<TimerSnapshot, AppError> {
     let config = presets::load(&*database.connection()?, preset_id)?;
-    with_service(&shared, &alerts, |service| service.start_config(config))
+    with_service(&shared, &alerts, |service| {
+        service.start_preset(preset_id, config)
+    })
 }
 
 #[tauri::command]
