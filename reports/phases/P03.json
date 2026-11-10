@@ -1,0 +1,239 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P03",
+  "phase_title": "Timer state machine (pure domain)",
+  "status": "completed",
+  "completed_at": "2026-11-10T02:18:56-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "e7949c1",
+  "summary": "Added the pure, deterministic timer state machine in src-tauri/src/modules/timer/domain.rs. Every operation takes an explicit monotonic Instant, and time is measured from interval deadlines. It covers start, automatic Focus → 10s TransitionCountdown → Break → AwaitingDecision transitions (with a FocusCompleted effect), pause/resume, the pause-during-countdown decision, reset of the current interval, skip break, continue/decline/finish, completion tracking, and typed TimerError mapped to AppError. The user resolved Q3, Q4 and Q5 before implementation; plan.md and docs/architecture.md record the decisions. Changes are uncommitted on top of e7949c1.",
+  "tasks": [
+    {
+      "task_id": "P03-T01",
+      "title": "State model and start",
+      "status": "completed",
+      "acceptance_evidence": [
+        "TimerState has Idle, Running{phase: Focus|TransitionCountdown|Break, ends_at}, Paused{phase, remaining}, CountdownPausedDecision{remaining}, AwaitingDecision, SaveOrDiscard and Ended.",
+        "start(config, now) from Idle enters Running Focus with remaining == focus duration (start_enters_focus_with_full_duration).",
+        "start in any other state returns TimerError::InvalidCommand and leaves the timer unchanged (start_rejected_when_not_idle, plus the table test in P03-T08)."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs",
+        "src-tauri/src/modules/timer/mod.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the run that reported 'test result: ok. 37 passed; 0 failed; 0 ignored'. start_enters_focus_with_full_duration, new_timer_is_idle_with_nothing_remaining, start_rejected_when_not_idle ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T02",
+      "title": "Elapsed-time evaluation and automatic transitions",
+      "status": "completed",
+      "acceptance_evidence": [
+        "advance(now) compares now with the stored deadline; it never decrements tick counters. Before the deadline the state is unchanged and the remaining time shrinks.",
+        "At the deadline it moves Focus → TransitionCountdown (10s) → Break → AwaitingDecision. Each following phase starts at the previous deadline, so one late advance that spans several deadlines lands in the correct state with the correct remaining time (late_advance_skips_through_multiple_deadlines).",
+        "FocusCompleted is emitted exactly once per focus interval (focus_completed_effect_emitted_once).",
+        "Mutation check: changing the chained deadline from `ends_at + break` to `now + break` made 7 timer tests fail. The source was then restored byte-for-byte, confirmed with cmp."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 7,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: advance_before_deadline_keeps_state, focus_elapsed_enters_countdown, countdown_is_ten_seconds, countdown_elapsed_enters_break, break_elapsed_enters_awaiting_decision, late_advance_skips_through_multiple_deadlines, focus_completed_effect_emitted_once ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T03",
+      "title": "Pause and resume (Focus/Break)",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Pausing Focus or Break stores the remaining time. advance() during a pause changes nothing, and resume() sets the deadline to now + remaining.",
+        "Pausing twice, or resuming while running, returns InvalidCommand and leaves the timer unchanged."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: pause_freezes_remaining_time, resume_continues_from_remaining, pause_and_resume_work_during_break, double_pause_rejected, resume_when_running_rejected ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T04",
+      "title": "Pause during the transition countdown",
+      "status": "completed",
+      "acceptance_evidence": [
+        "Pausing during TransitionCountdown enters CountdownPausedDecision{remaining}. A plain resume is rejected there.",
+        "countdown_continue(now) resumes the countdown with its remaining seconds, which then leads into Break (decision Q3). countdown_end() goes to SaveOrDiscard.",
+        "advance() does not move time forward while the decision is pending."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 4,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: pause_in_countdown_requires_decision, countdown_continue_resumes_remaining, countdown_end_goes_to_save_or_discard, advance_ignored_while_countdown_decision_pending ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T05",
+      "title": "Reset the current interval",
+      "status": "completed",
+      "acceptance_evidence": [
+        "reset(now) restarts the running Focus or Break interval at its full duration. A paused interval stays paused with its full duration, and completed cycles are kept.",
+        "Reset is rejected without changing state during the countdown, whether running or awaiting the pause decision (decision Q5). It is also rejected when Idle, and the P03-T08 table test confirms rejection in AwaitingDecision, SaveOrDiscard and Ended."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: reset_restarts_focus_interval, reset_restarts_break_interval, reset_keeps_completed_cycles, reset_while_paused_restores_full_duration, reset_rejected_during_countdown, reset_rejected_when_idle ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T06",
+      "title": "Skip break",
+      "status": "completed",
+      "acceptance_evidence": [
+        "skip_break() moves a running or paused Break to AwaitingDecision.",
+        "It is rejected without changing state during Focus and the countdown, and the table test confirms rejection in every other state outside Break."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: skip_break_enters_awaiting_decision, skip_break_from_paused_break, skip_break_rejected_during_focus ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T07",
+      "title": "Continue/decline and completion tracking",
+      "status": "completed",
+      "acceptance_evidence": [
+        "continue_session(now) starts a new Focus with the original focus and break durations; the second cycle's break also lasts the configured break length. decline() goes to SaveOrDiscard, and finish() moves SaveOrDiscard to Ended.",
+        "completed_cycles increases when a break finishes or is skipped, and is_completed() is true once completed_cycles >= 1. Ending during the first focus or from the first countdown is not completed. Declining after the first break is completed. A skipped-break cycle is completed (decision Q4).",
+        "Mutation check: removing the skip_break cycle increment made skipped_break_cycle_completion fail. The source was then restored byte-for-byte."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: continue_starts_new_cycle_with_original_durations, decline_enters_save_or_discard, ending_during_first_focus_is_not_completed, ending_from_first_countdown_is_not_completed, full_cycle_marks_completed, skipped_break_cycle_completion ... ok. No test is ignored: the plan's #[ignore = \"Q4\"] fallback was unnecessary because the user answered Q4."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P03-T08",
+      "title": "Invalid and repeated commands",
+      "status": "completed",
+      "acceptance_evidence": [
+        "A table-driven test covers 10 reachable states × 10 commands = 100 pairs. Allowed pairs succeed. Every other pair returns TimerError::InvalidCommand, and the timer stays equal to its pre-command clone.",
+        "Repeating continue_session is rejected without changing state. TimerError converts to AppError with code 'timer.invalid_command'."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/timer/domain.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml timer",
+          "exit_code": 0,
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Subset of the 37-test run: invalid_commands_do_not_mutate_state, repeated_continue_is_rejected, invalid_command_maps_to_app_error ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 51,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 51 passed (3 shared::error, 11 presets::domain, 37 timer::domain); bin and doc-tests: 0 tests. The pre-phase baseline was 14 passed."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded; there are no frontend changes in this phase."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "The user resolved Q3 (continue resumes the remaining countdown), Q4 (a skipped-break cycle counts as completed) and Q5 (no reset during the countdown) before implementation. plan.md and docs/architecture.md record the decisions.",
+    "Corrected P03-T07 scope in plan.md. The original wording counted a completed cycle when the user chose continue, which would mark a session as not completed when the user declines right after the first break, contradicting docs/domain.md §1. Cycles are now counted when a break finishes or is skipped."
+  ],
+  "remaining_risks": [
+    "Commands work on the state as it is and do not apply overdue deadlines themselves; callers must call advance(now) first. The P04 timer service must do this before every command.",
+    "Ending a session during the first focus interval is not possible: the documented states allow ending only from AwaitingDecision or the countdown pause decision. The docs don't say whether an explicit 'end now' is needed.",
+    "cargo build/test reports 14 dead_code warnings because nothing in the running app uses the domain types until P04.",
+    "Timer stores its config as Option and relies on the invariant that it is set outside Idle. The private started_config() accessor would panic if that invariant were broken; tests through the public API cannot break it."
+  ]
+}

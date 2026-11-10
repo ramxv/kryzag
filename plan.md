@@ -28,9 +28,9 @@
 - **Unresolved questions** (the tasks they block are listed in brackets):
   - Q1: Which suggested presets ship by default (names and durations)? `docs/domain.md` §1 requires suggestions but doesn't list any. [blocks P07-T03]
   - Q2: Which sound plays when focus completes (asset, licence, volume)? [blocks P05-T03]
-  - Q3: When the user pauses during the countdown and chooses "continue", should the countdown resume or should the break start immediately? (A4 is the working assumption.)
-  - Q4: Does a cycle whose break was skipped count as a "full focus/break cycle" for completion (`docs/domain.md` §1 edge cases)? [blocks P03-T07 acceptance for that case]
-  - Q5: What does Reset do during the 10-second transition countdown? The domain only defines resetting the current interval. [P03-T05 rejects reset during the countdown until this is answered]
+  - Q3 (resolved 2026-11-10 by the user): choosing "continue" after pausing during the countdown resumes the countdown with its remaining seconds, then the break starts (confirms A4).
+  - Q4 (resolved 2026-11-10 by the user): yes. A cycle whose break was skipped counts as a full focus/break cycle for completion.
+  - Q5 (resolved 2026-11-10 by the user): Reset is not allowed during the 10-second transition countdown.
   - Q6: Is saving a configuration (preset) a separate user action from saving a session? Both appear in `docs/domain.md` §1 Actions.
   - Q7: Should history also list past session runs, or only saved and suggested configurations (`docs/domain.md` §2)? P11 implements the configuration list only.
   - Q8: What are the colour palettes for Helios, Selene and Eos, and which theme is the default? [blocks P12-T02 final values]
@@ -153,12 +153,12 @@
 
 ## Phase P03 — Timer state machine (pure domain)
 
-- **Status:** pending
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P03.json`)
 - **Objective:** Implement the timer's states and transitions as deterministic pure code that takes explicit timestamps.
 - **Depends on:** P02
 - **Source requirements:** `docs/architecture.md` §Timer State Machine, §Timer implementation guidance; `docs/domain.md` §1 Session, Actions, Edge Cases.
 - **Tasks:**
-  - [ ] **P03-T01 — State model and start**
+  - [x] **P03-T01 — State model and start**
     - Scope/deliverable:
       - Create `modules/timer/domain.rs` with the states `Idle`, `Focus`, `TransitionCountdown`, `Break`, `AwaitingDecision`, `SaveOrDiscard` and `Ended`, plus `Paused`.
       - Paused state remembers the interrupted state and the remaining duration.
@@ -170,7 +170,7 @@
     - Unit tests to add/run:
       - `start_enters_focus_with_full_duration`
       - `start_rejected_when_not_idle`
-  - [ ] **P03-T02 — Elapsed-time evaluation and automatic transitions**
+  - [x] **P03-T02 — Elapsed-time evaluation and automatic transitions**
     - Scope/deliverable:
       - `advance(now)` computes elapsed time from the interval start timestamp (it doesn't decrement ticks) and performs these transitions: Focus → TransitionCountdown (10s) → Break → AwaitingDecision.
       - It returns domain effects, including `FocusCompleted`.
@@ -188,7 +188,7 @@
       - `late_advance_skips_through_multiple_deadlines`
       - `focus_completed_effect_emitted_once`
       - `advance_before_deadline_keeps_state`
-  - [ ] **P03-T03 — Pause and resume (Focus/Break)**
+  - [x] **P03-T03 — Pause and resume (Focus/Break)**
     - Scope/deliverable: `pause(now)` and `resume(now)` for Focus and Break, keeping the remaining duration.
     - Depends on: P03-T02
     - Acceptance criteria:
@@ -200,7 +200,7 @@
       - `resume_continues_from_remaining`
       - `double_pause_rejected`
       - `resume_when_running_rejected`
-  - [ ] **P03-T04 — Pause during the transition countdown**
+  - [x] **P03-T04 — Pause during the transition countdown**
     - Scope/deliverable:
       - Pausing in TransitionCountdown enters a `CountdownPausedDecision` state.
       - `continue` resumes the countdown with the remaining seconds (A4/Q3).
@@ -215,13 +215,13 @@
       - `countdown_continue_resumes_remaining`
       - `countdown_end_goes_to_save_or_discard`
       - `advance_ignored_while_countdown_decision_pending`
-  - [ ] **P03-T05 — Reset the current interval**
+  - [x] **P03-T05 — Reset the current interval**
     - Scope/deliverable: `reset(now)` restarts the current Focus or Break interval at full duration, keeping completed cycles. It also works while paused, and the interval stays paused after the reset.
     - Depends on: P03-T03
     - Acceptance criteria:
       - Remaining time returns to the full interval duration.
       - The cycle count is unchanged.
-      - Reset during the countdown, Idle, AwaitingDecision or Ended is rejected until Q5 is answered.
+      - Reset during the countdown (Q5), Idle, AwaitingDecision or Ended is rejected.
     - Unit tests to add/run:
       - `reset_restarts_focus_interval`
       - `reset_restarts_break_interval`
@@ -229,7 +229,7 @@
       - `reset_while_paused_restores_full_duration`
       - `reset_rejected_during_countdown`
       - `reset_rejected_when_idle`
-  - [ ] **P03-T06 — Skip break**
+  - [x] **P03-T06 — Skip break**
     - Scope/deliverable: `skip_break(now)` moves Break, or a paused Break, to AwaitingDecision (A5).
     - Depends on: P03-T03
     - Acceptance criteria:
@@ -239,23 +239,24 @@
       - `skip_break_enters_awaiting_decision`
       - `skip_break_rejected_during_focus`
       - `skip_break_from_paused_break`
-  - [ ] **P03-T07 — Continue/decline and completion tracking**
+  - [x] **P03-T07 — Continue/decline and completion tracking**
     - Scope/deliverable:
-      - In AwaitingDecision, `continue` starts a new Focus with the original durations and increments the completed-cycle count.
+      - In AwaitingDecision, `continue` starts a new Focus with the original durations.
       - `decline` enters SaveOrDiscard.
+      - The completed-cycle count increases when a break finishes or is skipped (Q4). (Revised 2026-11-10: the original wording counted on `continue`, which would report a session as not completed when the user declines after the first break.)
       - The session reports `completed = completed_cycles >= 1`.
     - Depends on: P03-T06
     - Acceptance criteria:
       - Continue reuses the durations from the original config.
       - Ending before the first break finishes reports not completed.
-      - Q4 must be answered before the skipped-break case's expected value is fixed. Until then that test is marked `#[ignore = "Q4"]` and listed as an open item, so the phase can't close.
+      - A cycle whose break was skipped counts as completed (Q4).
     - Unit tests to add/run:
       - `continue_starts_new_cycle_with_original_durations`
       - `decline_enters_save_or_discard`
       - `ending_during_first_focus_is_not_completed`
       - `full_cycle_marks_completed`
-      - `skipped_break_cycle_completion` (pending Q4)
-  - [ ] **P03-T08 — Invalid and repeated commands**
+      - `skipped_break_cycle_completion`
+  - [x] **P03-T08 — Invalid and repeated commands**
     - Scope/deliverable: a table-driven check that every command is valid only in the states the documents define, and that rejected commands never mutate state.
     - Depends on: P03-T01 to P03-T07
     - Acceptance criteria: for every state × command pair outside the allowed set, the result is an error and the state equals the state before the command.
@@ -265,7 +266,7 @@
 - **Phase verification:** `cargo test --manifest-path src-tauri/Cargo.toml timer` plus REG.
 - **Completion gate:**
   - All tasks verified.
-  - Q4 resolved, or the user explicitly approves deferring it.
+  - Q4 resolved (resolved 2026-11-10).
   - REG passes.
   - Report written.
 - **Report:** `reports/phases/P03.json`
