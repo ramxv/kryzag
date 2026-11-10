@@ -11,7 +11,10 @@ use crate::shared::error::AppError;
 
 /// Ordered migrations. Index `i` brings the schema to version `i + 1`.
 /// Never edit an applied migration; append a new one instead.
-const MIGRATIONS: &[&str] = &[include_str!("migrations/0001_initial.sql")];
+const MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_initial.sql"),
+    include_str!("migrations/0002_suggested_presets.sql"),
+];
 
 /// The application's database, shared through Tauri managed state.
 pub struct Database(Mutex<Connection>);
@@ -151,13 +154,18 @@ mod tests {
         // or lose data.
         let database = Database::open(&path).unwrap();
         let connection = database.connection().unwrap();
-        let count: i64 = connection
-            .query_row("SELECT count(*) FROM time_block_configs", [], |row| {
-                row.get(0)
-            })
-            .unwrap();
+        let count = |source: &str| -> i64 {
+            connection
+                .query_row(
+                    "SELECT count(*) FROM time_block_configs WHERE source = ?1",
+                    [source],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
 
-        assert_eq!(count, 1);
+        assert_eq!(count("user"), 1);
+        assert_eq!(count("suggested"), 1, "seed migration not re-applied");
         assert_eq!(schema_version(&connection).unwrap(), MIGRATIONS.len());
         drop(connection);
         drop(database);

@@ -3,6 +3,7 @@ mod modules;
 mod shared;
 
 use infrastructure::database::Database;
+use modules::presets::commands as presets;
 use modules::timer::commands as timer;
 use tauri::Manager;
 
@@ -25,12 +26,15 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             timer::timer_get_state,
             timer::timer_start,
+            timer::timer_start_preset,
             timer::timer_pause,
             timer::timer_resume,
             timer::timer_reset,
             timer::timer_skip_break,
             timer::timer_continue,
             timer::timer_end,
+            presets::presets_list,
+            presets::presets_save,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

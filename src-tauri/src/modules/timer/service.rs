@@ -98,6 +98,12 @@ impl<C: Clock> TimerService<C> {
         break_seconds: u32,
     ) -> Result<TimerUpdate, AppError> {
         let config = TimeBlockConfig::new(name, focus_seconds, break_seconds, ConfigSource::User)?;
+        self.start_config(config)
+    }
+
+    /// Starts a session from an already validated configuration, such as a
+    /// saved preset.
+    pub fn start_config(&mut self, config: TimeBlockConfig) -> Result<TimerUpdate, AppError> {
         self.command(|timer, now| timer.start(config, now))
     }
 

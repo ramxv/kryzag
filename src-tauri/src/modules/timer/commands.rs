@@ -10,7 +10,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::effects::{self, FocusAlert};
 use super::service::{STATE_EVENT, SystemClock, TimerService, TimerSnapshot, TimerUpdate};
+use crate::infrastructure::database::Database;
 use crate::infrastructure::{audio, notifications};
+use crate::modules::presets::service as presets;
 use crate::shared::error::AppError;
 
 pub type SharedTimer = Mutex<TimerService<SystemClock>>;
@@ -116,6 +118,18 @@ pub fn timer_start(
     with_service(&shared, &alerts, |service| {
         service.start(&name, focus_seconds, break_seconds)
     })
+}
+
+/// Starts a session from a saved preset.
+#[tauri::command]
+pub fn timer_start_preset(
+    shared: State<'_, SharedTimer>,
+    alerts: State<'_, FocusAlerts>,
+    database: State<'_, Database>,
+    preset_id: i64,
+) -> Result<TimerSnapshot, AppError> {
+    let config = presets::load(&*database.connection()?, preset_id)?;
+    with_service(&shared, &alerts, |service| service.start_config(config))
 }
 
 #[tauri::command]

@@ -9,6 +9,9 @@ pub enum AppError {
     /// User input or a domain invariant was rejected. `code` identifies the rule.
     #[error("{message}")]
     Validation { code: &'static str, message: String },
+    /// A requested record does not exist. `code` identifies what was missing.
+    #[error("{message}")]
+    NotFound { code: &'static str, message: String },
     /// An unexpected failure whose details stay in the log.
     #[error("An unexpected error occurred.")]
     Internal,
@@ -22,6 +25,13 @@ impl AppError {
         }
     }
 
+    pub fn not_found(code: &'static str, message: impl Into<String>) -> Self {
+        Self::NotFound {
+            code,
+            message: message.into(),
+        }
+    }
+
     /// Logs `source` and returns an error that does not carry it.
     pub fn internal(source: impl std::fmt::Display) -> Self {
         log::error!("internal error: {source}");
@@ -30,7 +40,7 @@ impl AppError {
 
     pub fn code(&self) -> &'static str {
         match self {
-            Self::Validation { code, .. } => code,
+            Self::Validation { code, .. } | Self::NotFound { code, .. } => code,
             Self::Internal => "internal",
         }
     }
@@ -63,6 +73,16 @@ mod tests {
     }
 
     #[test]
+    fn not_found_error_serializes_code_and_message() {
+        let error = AppError::not_found("preset.not_found", "That preset no longer exists.");
+
+        assert_eq!(
+            serde_json::to_value(&error).unwrap(),
+            json!({ "code": "preset.not_found", "message": "That preset no longer exists." })
+        );
+    }
+
+    #[test]
     fn internal_error_hides_source_details() {
         let error = AppError::internal("disk I/O failed at /home/user/.local/kryos.db");
 
@@ -81,6 +101,7 @@ mod tests {
     fn error_json_has_only_code_and_message_keys() {
         let errors = [
             AppError::validation("config.zero_focus", "Focus must be longer than zero."),
+            AppError::not_found("preset.not_found", "That preset no longer exists."),
             AppError::internal("boom"),
         ];
 
