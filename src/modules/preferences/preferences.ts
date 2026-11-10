@@ -1,4 +1,5 @@
 import { isAppError } from "../../shared/types/app-error";
+import { icon, type IconName } from "../../shared/ui/icons";
 import { getPreferences, setTheme, setZenMode } from "./preferences.api";
 import type { Preferences, ThemeChoice } from "./preferences.types";
 
@@ -7,17 +8,78 @@ const DARK_QUERY = "(prefers-color-scheme: dark)";
 /** How long revealed controls stay visible in Zen mode after activity. */
 const REVEAL_MS = 3000;
 
-export const THEME_PICKER_TEMPLATE = `
-  <label class="theme-picker" data-ref="themePicker">
-    <span>Theme</span>
-    <select name="theme">
-      <option value="system">Follow system</option>
-      <option value="helios">Helios</option>
-      <option value="selene">Selene</option>
-      <option value="eos">Eos</option>
-    </select>
-  </label>
+const THEMES: { value: ThemeChoice; label: string; hint: string; icon: IconName }[] = [
+  { value: "system", label: "System", hint: "Match your OS", icon: "desktop" },
+  { value: "helios", label: "Helios", hint: "Warm light", icon: "sun" },
+  { value: "selene", label: "Selene", hint: "Cool dark", icon: "moon" },
+  { value: "eos", label: "Eos", hint: "Soft dawn", icon: "sunHorizon" },
+];
+
+/** Theme choices as a radio group: native arrow-key navigation, one tab stop. */
+const THEME_PICKER_TEMPLATE = `
+  <fieldset class="theme-picker" data-ref="themePicker">
+    <legend class="settings-label">Theme</legend>
+    ${THEMES.map(
+      (theme) => `
+      <label class="theme-option">
+        <input type="radio" name="theme" value="${theme.value}" class="visually-hidden" />
+        ${icon(theme.icon, "theme-option-icon")}
+        <span class="theme-option-text">
+          <span class="theme-option-label">${theme.label}</span>
+          <span class="theme-option-hint">${theme.hint}</span>
+        </span>
+        ${icon("check", "theme-option-check")}
+      </label>`,
+    ).join("")}
+  </fieldset>
 `;
+
+/** A gear button that opens a small settings popover holding the theme picker. */
+export const SETTINGS_TEMPLATE = `
+  <div class="settings" data-ref="settings">
+    <button type="button" class="icon-button settings-toggle" aria-label="Settings" title="Settings"
+      aria-expanded="false" aria-controls="settings-panel">${icon("gearSix")}</button>
+    <div class="settings-panel" id="settings-panel" role="group" aria-label="Settings" hidden>
+      ${THEME_PICKER_TEMPLATE}
+    </div>
+  </div>
+`;
+
+/** Opens and closes the settings popover; Escape or a click outside closes it. */
+export function bindSettings(container: HTMLElement): void {
+  const toggle = container.querySelector<HTMLButtonElement>(".settings-toggle");
+  const panel = container.querySelector<HTMLElement>(".settings-panel");
+  if (!toggle || !panel) {
+    throw new Error("Settings toggle or panel not found");
+  }
+
+  const setOpen = (open: boolean): void => {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+
+  toggle.addEventListener("click", () => {
+    const opening = Boolean(panel.hidden);
+    setOpen(opening);
+    if (opening) {
+      panel
+        .querySelector<HTMLInputElement>("input:checked, input")
+        ?.focus();
+    }
+  });
+  container.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden) {
+      event.stopPropagation();
+      setOpen(false);
+      toggle.focus();
+    }
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!panel.hidden && !container.contains(event.target as Node)) {
+      setOpen(false);
+    }
+  });
+}
 
 /** Loads preferences, falling back to the defaults if they can't be read. */
 export async function loadPreferences(): Promise<Preferences> {
@@ -46,24 +108,32 @@ window.matchMedia(DARK_QUERY).addEventListener("change", () => {
   }
 });
 
-/** Wires the theme <select>: changes apply immediately and are saved. */
+/** Wires the theme radio group: changes apply immediately and are saved. */
 export function bindThemePicker(
   picker: HTMLElement,
   initial: ThemeChoice,
   onError: (message: string) => void,
 ): void {
-  const select = picker.querySelector<HTMLSelectElement>("select");
-  if (!select) {
-    throw new Error("Theme picker <select> not found");
+  const radios = Array.from(
+    picker.querySelectorAll<HTMLInputElement>('input[name="theme"]'),
+  );
+  if (radios.length === 0) {
+    throw new Error("Theme picker radios not found");
   }
-  select.value = initial;
-  select.addEventListener("change", () => {
-    const choice = select.value as ThemeChoice;
+  const check = (choice: ThemeChoice): void => {
+    for (const radio of radios) {
+      radio.checked = radio.value === choice;
+    }
+  };
+  check(initial);
+  picker.addEventListener("change", (event) => {
+    const radio = event.target as HTMLInputElement;
+    const choice = radio.value as ThemeChoice;
     const previous = document.documentElement.dataset.themeChoice as ThemeChoice;
     applyTheme(choice);
     setTheme(choice).catch((error: unknown) => {
       applyTheme(previous);
-      select.value = previous;
+      check(previous);
       onError(isAppError(error) ? error.message : "Could not save the theme.");
     });
   });

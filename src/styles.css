@@ -91,9 +91,13 @@ body {
 
 #app {
   min-height: 100vh;
+}
+
+/* Layout: the timer fills the screen; the sidebar sits on the left while
+   choosing a session, can be collapsed, and disappears once one starts. */
+.shell {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 100vh;
 }
 
 [hidden] {
@@ -113,6 +117,35 @@ input,
 button {
   font: inherit;
   color: inherit;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  color: var(--color-muted);
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button[aria-expanded="true"]:is(.settings-toggle) {
+  background: var(--color-border);
+  color: var(--color-text);
 }
 
 button {
@@ -265,9 +298,13 @@ button:focus-visible {
   padding: 0;
   border: none;
   color: var(--color-muted);
-  font-size: 1.1rem;
   line-height: 1;
   opacity: 0.45;
+}
+
+.stepper .icon {
+  width: 1rem;
+  height: 1rem;
 }
 
 .duration:hover .stepper,
@@ -295,10 +332,14 @@ button:focus-visible {
 /* Running timer */
 
 .timer {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 1rem;
+  padding: 2rem 1.5rem;
   text-align: center;
 }
 
@@ -333,54 +374,6 @@ button:focus-visible {
   min-height: 1.5rem;
   margin: 0;
   color: var(--color-danger);
-}
-
-/* Presets (P07) */
-.setup-presets {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.setup-presets-label {
-  font-size: 0.8rem;
-  color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.preset-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.preset-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.4rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text);
-  padding: 0.35rem 0.8rem;
-  transition: border-color var(--ease);
-}
-
-.preset-chip:hover {
-  border-color: var(--color-border-strong);
-}
-
-.preset-chip[aria-pressed="true"] {
-  border-color: var(--color-accent);
-}
-
-.preset-chip-detail {
-  font-size: 0.8rem;
-  color: var(--color-muted);
 }
 
 .setup-save {
@@ -419,36 +412,7 @@ button:focus-visible {
 }
 
 /* History (P11) */
-.history-open {
-  border: none;
-  background: transparent;
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.history {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  width: min(36rem, 90vw);
-  max-height: 80vh;
-  text-align: left;
-}
-
-.history-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.history-title {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 500;
-}
-
+.history,
 .history-list {
   display: flex;
   flex-direction: column;
@@ -456,16 +420,15 @@ button:focus-visible {
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-y: auto;
 }
 
 .history-item {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
+  gap: 0.15rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-tile);
+  border-radius: 14px;
   background: var(--color-surface);
 }
 
@@ -490,8 +453,7 @@ button:focus-visible {
 }
 
 .history-when,
-.history-details,
-.history-empty {
+.history-details {
   margin: 0;
   font-size: 0.85rem;
   color: var(--color-muted);
@@ -503,29 +465,276 @@ button:focus-visible {
   color: var(--color-danger);
 }
 
-/* Theme picker (P12) */
-.idle-links {
+/* Sidebar: presets and history tabs, plus the settings popover. */
+.sidebar {
+  --sidebar-width: 21rem;
+  flex: none;
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: var(--sidebar-width);
+  height: 100vh;
+  padding: 1.25rem 1.25rem 0;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border);
+  text-align: left;
+  transition:
+    width 220ms ease,
+    padding 220ms ease,
+    border-color 220ms ease,
+    visibility 0s;
+}
+
+/* Keep the contents at full width while the column animates closed. */
+.sidebar > * {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: calc(var(--sidebar-width) - 2.5rem);
+}
+
+.sidebar > .sidebar-panel {
+  flex-shrink: 1;
+}
+
+.shell[data-sidebar="collapsed"] .sidebar {
+  width: 0;
+  padding-right: 0;
+  padding-left: 0;
+  border-right-color: transparent;
+  visibility: hidden;
+  transition:
+    width 220ms ease,
+    padding 220ms ease,
+    border-color 220ms ease,
+    visibility 0s 220ms;
+}
+
+/* One toggle for both states: over the sidebar header when open, in the
+   top-left corner of the timer when collapsed. */
+.sidebar-toggle {
+  position: fixed;
+  top: 1.25rem;
+  left: 1.25rem;
+  z-index: 20;
+}
+
+.sidebar-header {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 1.5rem;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-left: 2.75rem;
+}
+
+.tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+}
+
+.tabs [role="tab"] {
+  padding: 0.3rem 0.9rem;
+  border: none;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.tabs [role="tab"]:hover {
+  color: var(--color-text);
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 0 0 1px var(--color-border);
+}
+
+.sidebar-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-bottom: 1.25rem;
+}
+
+.sidebar-hint,
+.sidebar-empty {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preset-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.1rem 0.75rem;
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.preset-item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.preset-item-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-item-detail {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-item-tag {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+}
+
+.settings {
+  position: relative;
+}
+
+.settings-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 10;
+  width: 15rem;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
 .theme-picker {
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.settings-label {
+  padding: 0.35rem 0.6rem 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.theme-option {
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.9rem;
+  gap: 0.75rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--ease);
+}
+
+.theme-option:hover {
+  background: var(--color-bg);
+}
+
+.theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--color-muted);
+  outline-offset: -2px;
+}
+
+.theme-option-icon {
   color: var(--color-muted);
 }
 
-.theme-picker select {
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
+.theme-option-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.theme-option-label {
+  font-size: 0.9rem;
+}
+
+.theme-option-hint {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.theme-option-check {
+  width: 1rem;
+  height: 1rem;
+  visibility: hidden;
+}
+
+.theme-option:has(input:checked) {
+  background: var(--color-bg);
+}
+
+.theme-option:has(input:checked) :is(.theme-option-icon, .theme-option-check) {
+  visibility: visible;
   color: var(--color-text);
-  font: inherit;
-  padding: 0.25rem 0.5rem;
+}
+
+/* Narrow windows: the sidebar drops below the form. */
+@media (max-width: 760px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    order: 1;
+    position: static;
+    width: auto;
+    height: auto;
+    border-top: 1px solid var(--color-border);
+    border-right: none;
+  }
+
+  .sidebar > * {
+    width: auto;
+  }
+
+  .shell[data-sidebar="collapsed"] .sidebar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .shell[data-sidebar="collapsed"] .sidebar {
+    transition: none;
+  }
 }
 
 /* Zen mode (P12): only the clock while a session is timed. */

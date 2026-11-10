@@ -1,8 +1,9 @@
 import type { Preset } from "./presets.types";
 
 /**
- * Renders presets as buttons. Picking one calls `onPick`; the caller decides
- * what to do with it (the setup form fills itself in).
+ * Renders presets as a list of rows inside `container`, which holds a
+ * `.preset-list` and a `.preset-empty` message. Picking one calls `onPick`;
+ * the caller decides what to do with it (the setup form fills itself in).
  */
 export function renderPresetPicker(
   container: HTMLElement,
@@ -10,25 +11,33 @@ export function renderPresetPicker(
   selectedId: number | null,
   onPick: (preset: Preset) => void,
 ): void {
-  container.hidden = presets.length === 0;
-  const list = container.querySelector<HTMLElement>(".preset-list");
-  if (!list) {
-    throw new Error("Preset list element .preset-list not found");
-  }
+  const list = query<HTMLElement>(container, ".preset-list");
+  const empty = query<HTMLElement>(container, ".preset-empty");
+  empty.hidden = presets.length > 0;
   list.replaceChildren(
     ...presets.map((preset) => {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "preset-chip";
+      button.className = "preset-item";
       button.setAttribute("aria-pressed", String(preset.id === selectedId));
       button.dataset.source = preset.source;
-      button.title = `${describe(preset)}${preset.source === "suggested" ? " · suggested" : ""}`;
-      button.textContent = preset.name;
+
+      const name = document.createElement("span");
+      name.className = "preset-item-name";
+      name.textContent = preset.name;
       const detail = document.createElement("span");
-      detail.className = "preset-chip-detail";
+      detail.className = "preset-item-detail";
       detail.textContent = describe(preset);
-      button.append(detail);
+      button.append(name, detail);
+
+      if (preset.source === "suggested") {
+        const tag = document.createElement("span");
+        tag.className = "preset-item-tag";
+        tag.textContent = "Suggested";
+        button.append(tag);
+      }
+
       button.addEventListener("click", () => onPick(preset));
       item.append(button);
       return item;
@@ -44,4 +53,12 @@ function minutes(seconds: number): string {
   const whole = Math.floor(seconds / 60);
   const rest = seconds % 60;
   return rest === 0 ? `${whole}m` : `${whole}m ${rest}s`;
+}
+
+function query<T extends Element>(root: ParentNode, selector: string): T {
+  const element = root.querySelector<T>(selector);
+  if (!element) {
+    throw new Error(`Preset element ${selector} not found`);
+  }
+  return element;
 }

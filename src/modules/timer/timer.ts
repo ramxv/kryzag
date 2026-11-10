@@ -4,9 +4,12 @@ import { listPresets, savePreset } from "../presets/presets.api";
 import type { Preset } from "../presets/presets.types";
 import { discardSession, saveSession } from "../sessions/session.api";
 import { HISTORY_TEMPLATE, mountHistory } from "../history/history";
+import { icon } from "../../shared/ui/icons";
+import { bindTabs } from "../../shared/ui/tabs";
 import {
-  THEME_PICKER_TEMPLATE,
+  SETTINGS_TEMPLATE,
   applyTheme,
+  bindSettings,
   bindThemePicker,
   bindZenMode,
   loadPreferences,
@@ -62,44 +65,64 @@ const ACTIONS: Record<Action, () => Promise<TimerSnapshot>> = {
 const RENDER_INTERVAL_MS = 200;
 
 const TEMPLATE = `
-  <section class="timer">
-    ${HISTORY_TEMPLATE}
-    <div class="resume" data-ref="resume" hidden>
-      <p class="resume-title">Continue your last session?</p>
-      <p class="resume-detail" data-ref="resumeDetail"></p>
-      <div class="timer-controls">
-        <button type="button" class="button-primary" data-ref="resumeContinue">Continue</button>
-        <button type="button" data-ref="resumeNew">Start new</button>
+  <div class="shell" data-ref="shell">
+    <button type="button" class="icon-button sidebar-toggle" data-ref="sidebarToggle"
+      aria-controls="sidebar" aria-expanded="true" hidden>${icon("sidebarSimple")}</button>
+    <aside class="sidebar" data-ref="sidebar" id="sidebar" aria-label="Presets and history" hidden>
+      <header class="sidebar-header">
+        <div class="tabs" role="tablist" aria-label="Sidebar" data-ref="tabs">
+          <button type="button" role="tab" id="tab-presets" data-tab="presets"
+            aria-controls="panel-presets" aria-selected="true">Presets</button>
+          <button type="button" role="tab" id="tab-history" data-tab="history"
+            aria-controls="panel-history" aria-selected="false">History</button>
+        </div>
+        ${SETTINGS_TEMPLATE}
+      </header>
+      <div class="sidebar-panel" role="tabpanel" id="panel-presets"
+        aria-labelledby="tab-presets" data-ref="presets">
+        <p class="sidebar-hint">Pick a preset to fill in the form.</p>
+        <ul class="preset-list"></ul>
+        <p class="sidebar-empty preset-empty" hidden>No presets yet. Tick “Save as a preset” when you start a session.</p>
       </div>
-    </div>
-    ${SETUP_TEMPLATE}
-    <div class="idle-links" data-ref="idleLinks">
-      <button type="button" class="history-open" data-ref="historyOpen">History</button>
-      ${THEME_PICKER_TEMPLATE}
-    </div>
-
-    <div class="timer-run" data-ref="run" hidden>
-      <p class="timer-name" data-ref="name"></p>
-      <p class="timer-phase" data-ref="phase"></p>
-      <p class="timer-clock" data-ref="clock" aria-live="off">00:00</p>
-      <p class="timer-prompt" data-ref="prompt"></p>
-      <div class="timer-controls">
-        <button type="button" data-action="pause">Pause</button>
-        <button type="button" data-action="resume">Resume</button>
-        <button type="button" data-action="reset">Reset</button>
-        <button type="button" data-action="skipBreak">Skip break</button>
-        <button type="button" data-action="continue">Continue</button>
-        <button type="button" data-action="end">End session</button>
-        <button type="button" data-action="save" class="button-primary">Save session</button>
-        <button type="button" data-action="discard">Discard</button>
-        <button type="button" class="zen-toggle" data-ref="zenToggle" aria-pressed="false">Zen</button>
+      <div class="sidebar-panel" role="tabpanel" id="panel-history"
+        aria-labelledby="tab-history" hidden>
+        ${HISTORY_TEMPLATE}
       </div>
-      <p class="timer-cycles" data-ref="cycles"></p>
-    </div>
+    </aside>
+    <section class="timer">
+      <div class="resume" data-ref="resume" hidden>
+        <p class="resume-title">Continue your last session?</p>
+        <p class="resume-detail" data-ref="resumeDetail"></p>
+        <div class="timer-controls">
+          <button type="button" class="button-primary" data-ref="resumeContinue">Continue</button>
+          <button type="button" data-ref="resumeNew">Start new</button>
+        </div>
+      </div>
+      ${SETUP_TEMPLATE}
 
-    <p class="timer-error" data-ref="error" role="alert"></p>
-    <p class="timer-notice" data-ref="notice" aria-live="polite"></p>
-  </section>
+      <div class="timer-run" data-ref="run" hidden>
+        <p class="timer-name" data-ref="name"></p>
+        <p class="timer-phase" data-ref="phase"></p>
+        <p class="timer-clock" data-ref="clock" aria-live="off">00:00</p>
+        <p class="timer-prompt" data-ref="prompt"></p>
+        <div class="timer-controls">
+          <button type="button" data-action="pause">Pause</button>
+          <button type="button" data-action="resume">Resume</button>
+          <button type="button" data-action="reset">Reset</button>
+          <button type="button" data-action="skipBreak">Skip break</button>
+          <button type="button" data-action="continue">Continue</button>
+          <button type="button" data-action="end">End session</button>
+          <button type="button" data-action="save" class="button-primary">Save session</button>
+          <button type="button" data-action="discard">Discard</button>
+          <button type="button" class="zen-toggle" data-ref="zenToggle" aria-pressed="false">Zen</button>
+        </div>
+        <p class="timer-cycles" data-ref="cycles"></p>
+      </div>
+
+      <p class="timer-error" data-ref="error" role="alert"></p>
+      <p class="timer-notice" data-ref="notice" aria-live="polite"></p>
+    </section>
+  </div>
 `;
 
 interface Refs {
@@ -109,8 +132,11 @@ interface Refs {
   resumeContinue: HTMLButtonElement;
   resumeNew: HTMLButtonElement;
   history: HTMLElement;
-  historyOpen: HTMLButtonElement;
-  idleLinks: HTMLElement;
+  shell: HTMLElement;
+  sidebar: HTMLElement;
+  sidebarToggle: HTMLButtonElement;
+  tabs: HTMLElement;
+  settings: HTMLElement;
   themePicker: HTMLElement;
   zenToggle: HTMLButtonElement;
   presets: HTMLElement;
@@ -134,6 +160,8 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
   const showError = (message: string): void => {
     refs.error.textContent = message;
   };
+  bindSettings(refs.settings);
+  bindSidebarToggle(refs.shell, refs.sidebarToggle);
   bindThemePicker(refs.themePicker, preferences.theme, showError);
   bindZenMode(refs.run, refs.zenToggle, preferences.zenMode, showError);
 
@@ -232,6 +260,9 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
       void run(ACTIONS[action]).then((ok) => {
         if (ok && action === "save") {
           refs.notice.textContent = "Session saved.";
+          if (sidebarTabs.current() === "history") {
+            void history.refresh();
+          }
         } else if (ok && action === "discard") {
           refs.notice.textContent = "Session discarded.";
         }
@@ -248,19 +279,11 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
   await onTimerState(apply);
   await run(getTimerState);
 
-  const history = mountHistory(refs.history, () => {
-    if (latest) {
-      render(refs, latest);
+  const history = mountHistory(refs.history);
+  const sidebarTabs = bindTabs(refs.tabs, (tab) => {
+    if (tab === "history") {
+      void history.refresh();
     }
-  });
-  refs.historyOpen.addEventListener("click", () => {
-    refs.error.textContent = "";
-    refs.notice.textContent = "";
-    void history.open().then(() => {
-      if (latest) {
-        render(refs, latest);
-      }
-    });
   });
 
   const hideResume = (): void => {
@@ -307,6 +330,38 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
   await loadPresets();
 }
 
+const SIDEBAR_KEY = "kryos.sidebarCollapsed";
+
+/**
+ * Collapses or expands the whole sidebar. The choice is a per-device view
+ * convenience, so it lives in localStorage (best effort) rather than Rust.
+ */
+function bindSidebarToggle(shell: HTMLElement, toggle: HTMLButtonElement): void {
+  const set = (collapsed: boolean): void => {
+    shell.dataset.sidebar = collapsed ? "collapsed" : "open";
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+    const label = collapsed ? "Show sidebar" : "Hide sidebar";
+    toggle.setAttribute("aria-label", label);
+    toggle.title = label;
+  };
+  let collapsed = false;
+  try {
+    collapsed = window.localStorage.getItem(SIDEBAR_KEY) === "true";
+  } catch {
+    // Storage unavailable: start expanded.
+  }
+  set(collapsed);
+  toggle.addEventListener("click", () => {
+    collapsed = !collapsed;
+    set(collapsed);
+    try {
+      window.localStorage.setItem(SIDEBAR_KEY, String(collapsed));
+    } catch {
+      // Not remembered; the toggle still works for this run.
+    }
+  });
+}
+
 /** True when the form still holds exactly the picked preset's values. */
 function matches(preset: Preset, request: StartTimerRequest): boolean {
   return (
@@ -341,8 +396,11 @@ function collectRefs(root: HTMLElement): Refs {
     resumeContinue: ref<HTMLButtonElement>("resumeContinue"),
     resumeNew: ref<HTMLButtonElement>("resumeNew"),
     history: ref("history"),
-    historyOpen: ref<HTMLButtonElement>("historyOpen"),
-    idleLinks: ref("idleLinks"),
+    shell: ref("shell"),
+    sidebar: ref("sidebar"),
+    sidebarToggle: ref<HTMLButtonElement>("sidebarToggle"),
+    tabs: ref("tabs"),
+    settings: ref("settings"),
     themePicker: ref("themePicker"),
     zenToggle: ref<HTMLButtonElement>("zenToggle"),
     presets: ref("presets"),
@@ -372,14 +430,12 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
   const timed = status === "running" || status === "paused";
   const inInterval = phase === "focus" || phase === "break";
 
-  // The launch prompt to resume an interrupted session replaces the setup form.
-  // The resume prompt and the History view each replace the setup form.
-  const overlay = !refs.resume.hidden || !refs.history.hidden;
-  refs.setup.hidden = status !== "idle" || overlay;
-  refs.idleLinks.hidden = status !== "idle" || overlay;
-  if (status !== "idle") {
-    refs.history.hidden = true;
-  }
+  // The launch prompt to resume an interrupted session replaces the setup
+  // form. The sidebar (presets, history, settings) only shows beside the form.
+  const choosing = status === "idle" && refs.resume.hidden;
+  refs.setup.hidden = !choosing;
+  refs.sidebar.hidden = !choosing;
+  refs.sidebarToggle.hidden = !choosing;
   refs.run.hidden = status === "idle";
   // Zen mode only reduces the view while a focus, break or countdown is
   // running or paused; decision prompts always stay visible.

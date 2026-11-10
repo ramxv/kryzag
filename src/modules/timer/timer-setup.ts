@@ -1,3 +1,4 @@
+import { icon } from "../../shared/ui/icons";
 import type { StartTimerRequest } from "./timer.types";
 
 type Block = "focus" | "break";
@@ -37,24 +38,20 @@ function durationField(block: Block, label: string): string {
       <label class="duration-label" for="duration-${block}">${label}</label>
       <div class="duration-control">
         <button type="button" class="stepper" data-block="${block}" data-step="-1"
-          tabindex="-1" aria-label="Decrease ${label.toLowerCase()} by one minute">−</button>
+          tabindex="-1" aria-label="Decrease ${label.toLowerCase()} by one minute">${icon("minus")}</button>
         <input id="duration-${block}" name="${block}" class="duration-input"
           type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
           role="spinbutton" aria-describedby="setup-hint"
           title="Type minutes or mm:ss. Use ↑ ↓ to adjust, Shift for 5 minutes."
           value="${formatDuration(DEFAULTS[block])}" />
         <button type="button" class="stepper" data-block="${block}" data-step="1"
-          tabindex="-1" aria-label="Increase ${label.toLowerCase()} by one minute">+</button>
+          tabindex="-1" aria-label="Increase ${label.toLowerCase()} by one minute">${icon("plus")}</button>
       </div>
     </div>`;
 }
 
 export const SETUP_TEMPLATE = `
   <form class="setup" data-ref="setup" novalidate>
-    <div class="setup-presets" data-ref="presets" hidden>
-      <span class="setup-presets-label" id="setup-presets-label">Presets</span>
-      <ul class="preset-list" aria-labelledby="setup-presets-label"></ul>
-    </div>
     <label class="setup-name">
       <span class="visually-hidden">Session name</span>
       <input name="name" type="text" maxlength="80" value="Study"

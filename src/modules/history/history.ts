@@ -3,40 +3,27 @@ import { listSessions } from "./history.api";
 import type { SessionSummary } from "./history.types";
 
 export const HISTORY_TEMPLATE = `
-  <section class="history" data-ref="history" aria-labelledby="history-title" hidden>
-    <header class="history-header">
-      <h2 class="history-title" id="history-title">History</h2>
-      <button type="button" class="history-back">Back</button>
-    </header>
-    <p class="history-empty" hidden>No saved sessions yet.</p>
+  <section class="history" data-ref="history" aria-label="Past study sessions">
+    <p class="sidebar-empty history-empty" hidden>No saved sessions yet. Sessions you save appear here.</p>
     <ol class="history-list"></ol>
     <p class="history-error" role="alert"></p>
   </section>
 `;
 
 export interface HistoryView {
-  /** Loads the latest sessions and shows the view. */
-  open(): Promise<void>;
-  close(): void;
+  /** Reloads the saved sessions, newest first. */
+  refresh(): Promise<void>;
 }
 
-/** History of saved study sessions, newest first. */
-export function mountHistory(section: HTMLElement, onClose: () => void): HistoryView {
+/** History of saved study sessions, shown in the sidebar. */
+export function mountHistory(section: HTMLElement): HistoryView {
   const list = query<HTMLOListElement>(section, ".history-list");
   const empty = query<HTMLElement>(section, ".history-empty");
   const error = query<HTMLElement>(section, ".history-error");
-  const back = query<HTMLButtonElement>(section, ".history-back");
-
-  const close = (): void => {
-    section.hidden = true;
-    onClose();
-  };
-  back.addEventListener("click", close);
 
   return {
-    open: async (): Promise<void> => {
+    refresh: async (): Promise<void> => {
       error.textContent = "";
-      section.hidden = false;
       try {
         const sessions = await listSessions();
         empty.hidden = sessions.length > 0;
@@ -48,9 +35,7 @@ export function mountHistory(section: HTMLElement, onClose: () => void): History
           ? failure.message
           : "Could not load your history.";
       }
-      back.focus();
     },
-    close,
   };
 }
 
