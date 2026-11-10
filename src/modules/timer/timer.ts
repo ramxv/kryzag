@@ -3,6 +3,7 @@ import { renderPresetPicker } from "../presets/preset-picker";
 import { listPresets, savePreset } from "../presets/presets.api";
 import type { Preset } from "../presets/presets.types";
 import { discardSession, saveSession } from "../sessions/session.api";
+import { HISTORY_TEMPLATE, mountHistory } from "../history/history";
 import {
   continueSession,
   endSession,
@@ -55,6 +56,7 @@ const RENDER_INTERVAL_MS = 200;
 
 const TEMPLATE = `
   <section class="timer">
+    ${HISTORY_TEMPLATE}
     <div class="resume" data-ref="resume" hidden>
       <p class="resume-title">Continue your last session?</p>
       <p class="resume-detail" data-ref="resumeDetail"></p>
@@ -64,6 +66,7 @@ const TEMPLATE = `
       </div>
     </div>
     ${SETUP_TEMPLATE}
+    <button type="button" class="history-open" data-ref="historyOpen">History</button>
 
     <div class="timer-run" data-ref="run" hidden>
       <p class="timer-name" data-ref="name"></p>
@@ -94,6 +97,8 @@ interface Refs {
   resumeDetail: HTMLElement;
   resumeContinue: HTMLButtonElement;
   resumeNew: HTMLButtonElement;
+  history: HTMLElement;
+  historyOpen: HTMLButtonElement;
   presets: HTMLElement;
   run: HTMLElement;
   name: HTMLElement;
@@ -221,6 +226,21 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
   await onTimerState(apply);
   await run(getTimerState);
 
+  const history = mountHistory(refs.history, () => {
+    if (latest) {
+      render(refs, latest);
+    }
+  });
+  refs.historyOpen.addEventListener("click", () => {
+    refs.error.textContent = "";
+    refs.notice.textContent = "";
+    void history.open().then(() => {
+      if (latest) {
+        render(refs, latest);
+      }
+    });
+  });
+
   const hideResume = (): void => {
     refs.resume.hidden = true;
     if (latest) {
@@ -298,6 +318,8 @@ function collectRefs(root: HTMLElement): Refs {
     resumeDetail: ref("resumeDetail"),
     resumeContinue: ref<HTMLButtonElement>("resumeContinue"),
     resumeNew: ref<HTMLButtonElement>("resumeNew"),
+    history: ref("history"),
+    historyOpen: ref<HTMLButtonElement>("historyOpen"),
     presets: ref("presets"),
     run: ref("run"),
     name: ref("name"),
@@ -326,7 +348,13 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
   const inInterval = phase === "focus" || phase === "break";
 
   // The launch prompt to resume an interrupted session replaces the setup form.
-  refs.setup.hidden = status !== "idle" || !refs.resume.hidden;
+  // The resume prompt and the History view each replace the setup form.
+  const overlay = !refs.resume.hidden || !refs.history.hidden;
+  refs.setup.hidden = status !== "idle" || overlay;
+  refs.historyOpen.hidden = status !== "idle" || overlay;
+  if (status !== "idle") {
+    refs.history.hidden = true;
+  }
   refs.run.hidden = status === "idle";
 
   refs.name.textContent = snapshot.config?.name ?? "";
