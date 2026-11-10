@@ -40,8 +40,8 @@ function durationField(block: Block, label: string): string {
         <button type="button" class="stepper" data-block="${block}" data-step="-1"
           tabindex="-1" aria-label="Decrease ${label.toLowerCase()} by one minute">${icon("minus")}</button>
         <input id="duration-${block}" name="${block}" class="duration-input"
-          type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
-          role="spinbutton" aria-describedby="setup-hint"
+          type="text" inputmode="numeric" pattern="[0-9]{1,3}(:[0-9]{1,2})?" maxlength="6"
+          autocomplete="off" spellcheck="false" role="spinbutton" aria-describedby="setup-hint"
           title="Type minutes or mm:ss. Use ↑ ↓ to adjust, Shift for 5 minutes."
           value="${formatDuration(DEFAULTS[block])}" />
         <button type="button" class="stepper" data-block="${block}" data-step="1"
@@ -136,6 +136,22 @@ export function bindSetup(
         step(block, event.key === "ArrowUp" ? 1 : -1, event.shiftKey);
       }
     });
+    // Only digits and one ":" separator. Block typed characters up front, and
+    // clean anything that still gets in (paste, drop, IME) after the fact.
+    input.addEventListener("beforeinput", (event) => {
+      if (event.data && /[^0-9:]/.test(event.data) && event.inputType.startsWith("insertText")) {
+        event.preventDefault();
+      }
+    });
+    input.addEventListener("input", () => {
+      const cleaned = sanitizeDuration(input.value);
+      if (cleaned !== input.value) {
+        const caret = input.selectionStart ?? input.value.length;
+        const kept = sanitizeDuration(input.value.slice(0, caret)).length;
+        input.value = cleaned;
+        input.setSelectionRange(kept, kept);
+      }
+    });
     input.addEventListener("blur", () => {
       const seconds = parseDuration(input.value);
       if (seconds !== null) {
@@ -218,6 +234,21 @@ function validate(
     return fail("Focus must be longer than the break.", ["focus", "break"]);
   }
   return { ok: true, request: { name, focusSeconds, breakSeconds } };
+}
+
+/**
+ * Keeps only what a duration can contain: up to 3 minute digits, then an
+ * optional ":" and up to 2 second digits. Letters and other symbols are dropped.
+ */
+export function sanitizeDuration(raw: string): string {
+  const allowed = raw.replace(/[^0-9:]/g, "");
+  const separator = allowed.indexOf(":");
+  if (separator === -1) {
+    return allowed.slice(0, 3);
+  }
+  const minutes = allowed.slice(0, separator).slice(0, 3);
+  const seconds = allowed.slice(separator + 1).replace(/:/g, "").slice(0, 2);
+  return `${minutes}:${seconds}`;
 }
 
 /** Accepts `m`, `mm` or `mm:ss` (up to 999 minutes); returns seconds. */
