@@ -1,0 +1,268 @@
+# Kryos Architecture
+
+## Overview
+
+Kryos is a minimal, non-distracting desktop study application for configurable focus and break intervals. It draws inspiration from the Pomodoro technique but does **not** enforce a fixed 25/5 schedule. Users define their own time-block configurations.
+
+**Technology stack**
+
+- Desktop runtime: Tauri
+- Frontend: vanilla TypeScript, HTML, and CSS
+- Backend: Rust
+- Local persistence: SQLite
+
+**Architectural style:** modular monolith. Kryos ships as one desktop application while its code is organized into feature modules with explicit responsibilities and controlled dependencies. Avoid separate services, additional Rust crates, dependency injection frameworks, and abstractions without a concrete use case.
+
+**Guiding principles**
+
+- Minimal, simple, useful, and non-distracting UX.
+- Organize code by **feature**, not only by technical layer.
+- Keep business rules in Rust; keep rendering and user interaction in TypeScript.
+- Keep Tauri commands thin and domain logic testable without Tauri.
+- Prefer direct, readable code over speculative abstraction.
+- Keep operations local-first; the initial architecture does not require a server.
+
+## Domain Concepts
+
+Use distinct names for three different things:
+
+| Concept | Meaning |
+| --- | --- |
+| **Time-block configuration (preset)** | A reusable name and focus/break duration pair, either suggested by Kryos or created by the user. |
+| **Study session** | One execution of a selected configuration. It can contain repeated focus/break cycles and optional task notes. |
+| **Interval** | A single focus or break segment within a study session. |
+
+For example, a user saves a configuration named **Math Study** with a 50-minute focus interval and a 10-minute break interval. A study session started from that configuration may include multiple focus/break cycles. The session's actual runtime and completion outcome are different from the reusable configuration.
+
+**Confirmed domain invariants**
+
+- Focus duration is strictly greater than break duration.
+- Users configure their own focus/break durations; suggestions are optional starting points.
+- Each cycle starts with a focus interval followed by a break interval.
+- When focus finishes, Kryos emits a notification and sound, then begins a 10-second transition countdown before the break starts automatically.
+- When a break finishes, Kryos asks whether the user wants to continue.
+- Continuing starts another cycle with the original focus/break durations.
+- Declining prompts the user to save or discard the session.
+- Session notes are optional and may be bullet points or checklists.
+- Users can save or decline to save a time-block configuration.
+- Timer controls include pause, resume, and reset.
+- Kryos exposes suggested and saved configurations and a history of past sessions, with the exact history semantics left open below.
+- The application opens in fullscreen and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
+
+## High-Level Architecture
+
+```text
+┌────────────────────────────────────────────────────┐
+│ Frontend: vanilla HTML / CSS / TypeScript          │
+│                                                    │
+│ UI screens + feature modules                       │
+│ DOM events, display state, rendering, user input   │
+└──────────────────────┬─────────────────────────────┘
+                       │ invoke() / Tauri events
+                       ▼
+┌────────────────────────────────────────────────────┐
+│ Tauri boundary: Rust commands + event publishing   │
+├────────────────────────────────────────────────────┤
+│ Application modules                                │
+│ Timer | Sessions | Presets | History | Preferences  │
+├────────────────────────────────────────────────────┤
+│ Domain models, validation, state transitions       │
+├────────────────────────────────────────────────────┤
+│ Infrastructure                                     │
+│ SQLite | OS notifications | Audio | Window control │
+└────────────────────────────────────────────────────┘
+```
+
+The TypeScript UI sends explicit commands to Rust and receives state updates. Rust is authoritative for timer state and domain transitions. TypeScript can render a smooth countdown between updates but must not become the source of truth for elapsed time.
+
+## Project Structure
+
+```text
+kryos/
+├── index.html
+├── package.json
+├── src/
+│   ├── main.ts
+│   ├── styles.css
+│   ├── app/
+│   │   ├── app.ts
+│   │   └── router.ts
+│   ├── modules/
+│   │   ├── timer/
+│   │   ├── sessions/
+│   │   ├── presets/
+│   │   ├── history/
+│   │   └── preferences/
+│   └── shared/
+│       ├── components/
+│       ├── utils/
+│       └── types/
+└── src-tauri/
+    ├── Cargo.toml
+    ├── tauri.conf.json
+    └── src/
+        ├── main.rs
+        ├── lib.rs
+        ├── modules/
+        │   ├── mod.rs
+        │   ├── timer/
+        │   ├── sessions/
+        │   ├── presets/
+        │   ├── history/
+        │   └── preferences/
+        ├── infrastructure/
+        │   ├── mod.rs
+        │   ├── database.rs
+        │   ├── notifications.rs
+        │   └── audio.rs
+        └── shared/
+            ├── mod.rs
+            ├── error.rs
+            └── state.rs
+```
+
+Directories represent feature boundaries, **not** a requirement to create every file immediately. Example for a growing Rust module:
+
+```text
+modules/timer/
+├── mod.rs          # Module exports and visibility
+├── commands.rs     # Tauri entry points
+├── service.rs      # Timer orchestration
+└── domain.rs       # State, transitions, and invariants
+```
+
+Add `repository.rs` only to modules that actually persist data. Small modules may need only `mod.rs` and `commands.rs` or `service.rs`.
+
+## Frontend
+
+The frontend is responsible for displaying the timer, choosing configurations, managing note interactions, selecting themes and Zen mode, and communicating user actions to Rust.
+
+**Responsibilities**
+
+- Render HTML and update the DOM.
+- Handle clicks, forms, keyboard shortcuts, and accessibility.
+- Maintain ephemeral UI state (open dialogs, selected tabs, form drafts).
+- Perform basic input checks for immediate feedback; Rust revalidates authoritative constraints.
+- Call Rust through a small feature-specific API wrapper.
+- Subscribe to timer/state events and render the latest authoritative state.
+
+A feature can use this layout when it warrants separate files:
+
+```text
+src/modules/timer/
+├── timer.ts          # DOM logic and rendering
+├── timer.api.ts      # invoke() wrappers and event subscriptions
+├── timer.types.ts    # Frontend-facing types
+└── timer.css         # Module-specific styles
+```
+
+HTML may stay in `index.html` or be split into feature templates as the UI grows. No SPA framework or client-side global state library is necessary initially.
+
+**Boundary rule:** avoid calling `invoke()` throughout unrelated UI files. Keep Tauri interaction in the corresponding module's `*.api.ts`.
+
+## Backend
+
+Rust owns timekeeping, state transitions, validation, persistence, and native desktop integration.
+
+| Module | Primary responsibility |
+| --- | --- |
+| **Timer** | Authoritative timer state, focus-to-countdown-to-break transitions, pause/resume/reset, and timing events. |
+| **Sessions** | Lifecycle of an active study session, repeated cycles, and optional bullet/checklist notes. |
+| **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
+| **History** | Read/write recorded session outcomes and expose them for browsing. |
+| **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
+
+### Boundaries and Dependencies
+
+- Tauri `commands.rs` functions receive requests, invoke the owning module's service, and return serializable responses/errors.
+- Services coordinate domain operations. State-transition rules should be implemented in domain code or similarly isolated pure functions when possible.
+- Modules expose intentional public APIs. One module must not directly manipulate another module's private repository or in-memory state.
+- Shared infrastructure provides SQLite connections, notifications, audio playback, and platform APIs without taking ownership of business decisions.
+- Avoid circular module dependencies. If coordination across modules grows, use a small application-level coordinator rather than having modules call one another bidirectionally.
+- Do not create a trait for every service or repository; introduce traits only when they are useful for substitution, testing, or multiple real implementations.
+
+### Tauri State
+
+Initialize long-lived dependencies once at application startup and register them as managed Tauri state, such as a database pool/connection manager and the timer/session coordinator. Guard mutable state appropriately and avoid holding locks across slow operations or asynchronous waits.
+
+### Errors
+
+Expose a consistent, serializable application error shape to the frontend (for example, `code` and `message`). Internal implementation details should be logged rather than shown to end users. Prefer typed errors in Rust and map them at the Tauri boundary.
+
+## Timer State Machine
+
+Initial state model:
+
+```text
+Idle
+  │ start
+  ▼
+Focus ── focus elapsed ──► TransitionCountdown (10s)
+  ▲                                  │
+  │                                  │ countdown elapsed
+  │                                  ▼
+  │                                Break
+  │                                  │ break elapsed
+  │                                  ▼
+  └──────── continue: yes ◄── AwaitingDecision
+                                     │
+                                     └── continue: no ──► SaveOrDiscard ──► End
+```
+
+Pause and resume apply to timed states subject to the pending policy decisions. Reset behavior is also pending clarification; do not silently choose its meaning.
+
+**Timer implementation guidance**
+
+- Use monotonic elapsed-time measurement for intervals while the process is running; do not decrement a counter and assume every tick arrives on schedule.
+- Store sufficient timestamps and state snapshots to render remaining time accurately. The policy for restoring an interrupted session after app exit remains undecided.
+- Use Rust to determine when an interval completes and whether the next transition is allowed.
+- Emit state changes to the frontend; the frontend may update its visual countdown more often than Rust publishes events.
+- Trigger notification/sound when the focus interval completes, and make the 10-second transition explicit in state.
+- Keep platform notifications, audio playback, and fullscreen/window calls in adapters; the domain decides **when** they should happen.
+- Make each timer transition independently testable, including edge cases and invalid commands.
+
+## Persistence
+
+SQLite is the recommended default: it is local, lightweight, and suitable for a single-device desktop application. Data storage is independent of Tauri command handlers.
+
+Potential initial entities:
+
+| Entity | Example fields | Notes |
+| --- | --- | --- |
+| `time_block_configs` | `id`, `name`, `focus_seconds`, `break_seconds`, `source`, `created_at` | `source` can distinguish suggested from user-defined configurations if desired. |
+| `study_sessions` | `id`, `config_id` (optional), `name_snapshot`, `focus_seconds_snapshot`, `break_seconds_snapshot`, `started_at`, `ended_at`, `status` | Snapshot configuration values so history remains accurate if a preset changes later. Exact save semantics are pending. |
+| `session_intervals` | `id`, `session_id`, `kind`, `started_at`, `ended_at`, `elapsed_seconds`, `status` | Supports repeated focus/break cycles and actual recorded time. |
+| `session_notes` | `id`, `session_id`, `text`, `is_checked`, `sort_order` | For bullets/checklists; refine only as needed. |
+| `preferences` | `key`, `value` | For theme and Zen mode; typed accessors should validate values. |
+
+These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. The interpretation of “history of time block system” must be confirmed before implementation.
+
+## Desktop Behavior
+
+- **Fullscreen:** request fullscreen at startup through Tauri's window APIs; account for platform behavior when implementing and testing.
+- **Zen mode:** a UI presentation mode that hides nonessential controls without altering timer semantics.
+- **Themes:** Helios, Selene, and Eos should be implemented as CSS design tokens/variables, not duplicated style sheets for every view.
+- **Notifications and sound:** Rust coordinates domain events; infrastructure adapters integrate with Tauri/OS facilities. Respect OS permissions and audio availability.
+
+## Testing Strategy
+
+Prioritize deterministic Rust unit tests for domain rules, then a small number of integration tests across command/persistence boundaries.
+
+Suggested tests include:
+
+- Reject configurations where focus duration is less than or equal to break duration.
+- Enter Focus when a session starts.
+- Transition from Focus to a 10-second countdown on completion.
+- Transition from the countdown to Break.
+- Prompt for continuation after Break completes.
+- Start a new cycle with the original durations when continuing.
+- Handle invalid or repeated actions without corrupting state.
+- Preserve historical duration snapshots when a saved configuration changes.
+
+Use mocked time or explicit timestamps in timer tests rather than real sleeps. Frontend tests should focus on rendering, user actions, and integration with the typed Tauri API boundary.
+
+## Evolution Guidelines
+
+Start with a small, working vertical slice: configure a focus/break pair, run the timer, transition between phases, and display the result. Add persistence, notes, history, and preferences incrementally.
+
+Introduce additional files, layers, or modules only when responsibility or complexity makes the split helpful. The goal is a **modular monolith with clear ownership**, not a distributed architecture recreated inside one process.
