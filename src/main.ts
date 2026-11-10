@@ -5,5 +5,7 @@ window.addEventListener("DOMContentLoaded", () => {
   if (!root) {
     throw new Error("Kryos root element #app not found");
   }
-  startApp(root);
+  startApp(root).catch((error: unknown) => {
+    console.error("Kryos failed to start", error);
+  });
 });
