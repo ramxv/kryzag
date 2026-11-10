@@ -350,3 +350,11 @@ button:focus-visible {
   font-size: 0.9rem;
   cursor: pointer;
 }
+
+/* Save or discard (P09) */
+.timer-notice {
+  min-height: 1.25rem;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}

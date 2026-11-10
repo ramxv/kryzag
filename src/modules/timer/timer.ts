@@ -2,6 +2,7 @@ import { isAppError } from "../../shared/types/app-error";
 import { renderPresetPicker } from "../presets/preset-picker";
 import { listPresets, savePreset } from "../presets/presets.api";
 import type { Preset } from "../presets/presets.types";
+import { discardSession, saveSession } from "../sessions/session.api";
 import {
   continueSession,
   endSession,
@@ -27,7 +28,9 @@ type Action =
   | "reset"
   | "skipBreak"
   | "continue"
-  | "end";
+  | "end"
+  | "save"
+  | "discard";
 
 const ACTIONS: Record<Action, () => Promise<TimerSnapshot>> = {
   pause: pauseTimer,
@@ -36,6 +39,8 @@ const ACTIONS: Record<Action, () => Promise<TimerSnapshot>> = {
   skipBreak: skipBreak,
   continue: continueSession,
   end: endSession,
+  save: saveSession,
+  discard: discardSession,
 };
 
 /** Local re-render rate for the countdown between Rust events. */
@@ -57,11 +62,14 @@ const TEMPLATE = `
         <button type="button" data-action="skipBreak">Skip break</button>
         <button type="button" data-action="continue">Continue</button>
         <button type="button" data-action="end">End session</button>
+        <button type="button" data-action="save" class="button-primary">Save session</button>
+        <button type="button" data-action="discard">Discard</button>
       </div>
       <p class="timer-cycles" data-ref="cycles"></p>
     </div>
 
     <p class="timer-error" data-ref="error" role="alert"></p>
+    <p class="timer-notice" data-ref="notice" aria-live="polite"></p>
   </section>
 `;
 
@@ -75,6 +83,7 @@ interface Refs {
   prompt: HTMLElement;
   cycles: HTMLElement;
   error: HTMLElement;
+  notice: HTMLElement;
   buttons: Record<Action, HTMLButtonElement>;
 }
 
@@ -92,14 +101,17 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
     renderClock(refs, snapshot, 0);
   };
 
-  const run = async (request: () => Promise<TimerSnapshot>): Promise<void> => {
+  const run = async (request: () => Promise<TimerSnapshot>): Promise<boolean> => {
     refs.error.textContent = "";
+    refs.notice.textContent = "";
     try {
       apply(await request());
+      return true;
     } catch (error: unknown) {
       refs.error.textContent = isAppError(error)
         ? error.message
         : "Something went wrong.";
+      return false;
     }
   };
 
@@ -171,7 +183,13 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
 
   for (const action of Object.keys(ACTIONS) as Action[]) {
     refs.buttons[action].addEventListener("click", () => {
-      void run(ACTIONS[action]);
+      void run(ACTIONS[action]).then((ok) => {
+        if (ok && action === "save") {
+          refs.notice.textContent = "Session saved.";
+        } else if (ok && action === "discard") {
+          refs.notice.textContent = "Session discarded.";
+        }
+      });
     });
   }
 
@@ -223,6 +241,7 @@ function collectRefs(root: HTMLElement): Refs {
     prompt: ref("prompt"),
     cycles: ref("cycles"),
     error: ref("error"),
+    notice: ref("notice"),
     buttons: {
       pause: button("pause"),
       resume: button("resume"),
@@ -230,6 +249,8 @@ function collectRefs(root: HTMLElement): Refs {
       skipBreak: button("skipBreak"),
       continue: button("continue"),
       end: button("end"),
+      save: button("save"),
+      discard: button("discard"),
     },
   };
 }
@@ -257,6 +278,8 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
     skipBreak: timed && phase === "break",
     continue: status === "countdownDecision" || status === "awaitingDecision",
     end: status === "countdownDecision" || status === "awaitingDecision",
+    save: status === "saveOrDiscard",
+    discard: status === "saveOrDiscard",
   };
   for (const action of Object.keys(visible) as Action[]) {
     refs.buttons[action].hidden = !visible[action];
@@ -301,6 +324,9 @@ function promptText(snapshot: TimerSnapshot): string {
     case "awaitingDecision":
       return "Break finished. Start another cycle?";
     case "saveOrDiscard":
+      return snapshot.completed
+        ? "Session complete. Save it to your history?"
+        : "Session ended before a full cycle. Save it anyway?";
     case "ended":
       return snapshot.completed ? "Session complete." : "Session ended.";
     default:
