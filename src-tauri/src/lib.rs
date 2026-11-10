@@ -3,6 +3,7 @@ mod modules;
 mod shared;
 
 use infrastructure::database::Database;
+use modules::history::commands as history;
 use modules::presets::commands as presets;
 use modules::sessions::commands as sessions;
 use modules::timer::commands as timer;
@@ -46,6 +47,7 @@ pub fn run() {
             presets::presets_save,
             sessions::session_save,
             sessions::session_discard,
+            history::history_sessions,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

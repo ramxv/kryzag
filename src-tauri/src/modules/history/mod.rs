@@ -1,1 +1,4 @@
-//! History feature: past saved configurations and recorded sessions.
+//! History feature: past saved study sessions.
+
+pub mod commands;
+pub mod repository;
