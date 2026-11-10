@@ -2,6 +2,7 @@ mod infrastructure;
 mod modules;
 mod shared;
 
+use infrastructure::database::Database;
 use modules::timer::commands as timer;
 use tauri::Manager;
 
@@ -12,6 +13,11 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(timer::new_shared_timer())
         .setup(|app| {
+            let db_path = app.path().app_data_dir()?.join("kryos.db");
+            let database = Database::open(&db_path).inspect_err(|_| {
+                log::error!("could not open the database at {}", db_path.display());
+            })?;
+            app.manage(database);
             app.manage(timer::new_focus_alerts(app.handle().clone()));
             timer::spawn_ticker(app.handle().clone());
             Ok(())

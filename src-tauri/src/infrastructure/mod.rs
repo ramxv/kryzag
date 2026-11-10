@@ -2,4 +2,5 @@
 //! They provide capabilities but make no business decisions.
 
 pub mod audio;
+pub mod database;
 pub mod notifications;
