@@ -26,7 +26,7 @@
   - A4: Pausing during the transition countdown and choosing **continue** resumes the countdown, which then starts the break. This interpretation is recorded in `docs/architecture.md` §Timer State Machine (see Q3).
   - A5: Skipping a break goes to AwaitingDecision. This is also recorded in `docs/architecture.md` (see Q4).
 - **Unresolved questions** (the tasks they block are listed in brackets):
-  - Q1: Which suggested presets ship by default (names and durations)? `docs/domain.md` §1 requires suggestions but doesn't list any. [blocks P07-T03]
+  - Q1 (resolved 2026-11-10 by the user): one suggested preset for now, "Classic", 25 min focus / 5 min break.
   - Q2 (resolved 2026-11-10 by the user): the focus-complete sound is `src-tauri/assets/sounds/focus-complete.wav` (Mixkit "Positive notification"; licence noted in `src-tauri/assets/sounds/README.md`).
   - Q3 (resolved 2026-11-10 by the user): choosing "continue" after pausing during the countdown resumes the countdown with its remaining seconds, then the break starts (confirms A4).
   - Q4 (resolved 2026-11-10 by the user): yes. A cycle whose break was skipped counts as a full focus/break cycle for completion.
@@ -401,7 +401,11 @@
 
 ## Phase P07 — Presets: create, save, suggest and select
 
-- **Status:** pending
+- **Status:** in_progress
+- **Progress (2026-11-10):**
+  - P07-T01, T02 and T03 are implemented. `cargo test` passes 100 tests (including the duplicate-preset rule); T03 seeds "Classic" 25/5 through migration 0002 (Q1).
+  - P07-T04 is implemented on top of the user's redesigned setup form: preset chips, a "Save as a preset" checkbox, and start-from-preset. `bun run build` passes.
+  - **Waiting on:** the P07-T04 manual checklist, which needs a person because the agent has no UI input (`/tmp/.ydotool_socket` is root-only). One open observation: an agent screenshot showed "Save as a preset" checked on launch, although the markup has no `checked` attribute. The first checklist step confirms its initial state.
 - **Objective:** Let users create a configuration, save it (or not) and start a session from it, with suggested presets available.
 - **Depends on:** P02, P04, P06
 - **Source requirements:** `docs/domain.md` §1 (time block components, save / don't save configuration); `docs/architecture.md` §Backend (Presets).
@@ -422,12 +426,13 @@
     - Acceptance criteria:
       - Saving an invalid config returns a validation `AppError` and stores nothing.
       - Starting from an unsaved config doesn't create a row.
+      - (Added 2026-11-10 at the user's request.) A config that matches an existing preset (same name, focus and break, suggested or user) can't be saved again. `presets_save` returns `preset.duplicate`, and the UI hides "Save as a preset" while the form matches an existing preset.
     - Unit tests to add/run:
       - `save_rejects_invalid_config_without_insert`
       - `start_unsaved_config_does_not_persist`
   - [ ] **P07-T03 — Seed suggested presets**
     - Scope/deliverable: a migration or seed inserts the suggested presets with `source = suggested`, idempotently.
-    - Depends on: P07-T01; **blocked by Q1** (the values aren't specified).
+    - Depends on: P07-T01. Values per Q1: "Classic" 25/5.
     - Acceptance criteria: the suggested presets exist exactly once after repeated startups.
     - Unit tests to add/run: `suggested_seed_is_idempotent`
   - [ ] **P07-T04 — Configuration UI**
