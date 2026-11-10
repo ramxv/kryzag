@@ -1,14 +1,69 @@
-/* Design tokens. Themes (Helios, Selene, Eos) will redefine these. */
+/*
+ * Design tokens. Every colour in the app comes from these variables, and each
+ * theme (Helios, Selene, Eos) redefines them. `data-theme` on <html> picks the
+ * theme; "follow the system" resolves to Helios (light) or Selene (dark).
+ */
+
+/* Helios — warm, sunlit light. Also the fallback before a theme is applied. */
+:root,
+:root[data-theme="helios"] {
+  color-scheme: light;
+  --color-bg: #f6f1e7;
+  --color-surface: #fffcf5;
+  --color-text: #2b261d;
+  --color-muted: #6e6555;
+  --color-border: #e6ddcb;
+  --color-border-strong: #c4b89f;
+  --color-accent: #2b261d;
+  --color-accent-text: #f6f1e7;
+  --color-danger: #a8261c;
+}
+
+/* Selene — cool, moonlit dark. */
+:root[data-theme="selene"] {
+  color-scheme: dark;
+  --color-bg: #11131a;
+  --color-surface: #191c25;
+  --color-text: #e4e7f0;
+  --color-muted: #9097a8;
+  --color-border: #272b37;
+  --color-border-strong: #454c5f;
+  --color-accent: #e4e7f0;
+  --color-accent-text: #11131a;
+  --color-danger: #ff8f86;
+}
+
+/* Eos — dawn: rose and peach with a terracotta accent. */
+:root[data-theme="eos"] {
+  color-scheme: light;
+  --color-bg: #fbefeb;
+  --color-surface: #fff8f5;
+  --color-text: #3b2a2d;
+  --color-muted: #7e6167;
+  --color-border: #efd9d2;
+  --color-border-strong: #d6b2a8;
+  --color-accent: #b0544a;
+  --color-accent-text: #fff8f5;
+  --color-danger: #9f2a2f;
+}
+
+/* Before JavaScript applies a theme, follow the OS like "system" does. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --color-bg: #11131a;
+    --color-surface: #191c25;
+    --color-text: #e4e7f0;
+    --color-muted: #9097a8;
+    --color-border: #272b37;
+    --color-border-strong: #454c5f;
+    --color-accent: #e4e7f0;
+    --color-accent-text: #11131a;
+    --color-danger: #ff8f86;
+  }
+}
+
 :root {
-  --color-bg: #f5f4f1;
-  --color-surface: #ffffff;
-  --color-text: #1c1c1e;
-  --color-muted: #6b6b70;
-  --color-border: #e4e2dd;
-  --color-border-strong: #b9b7b1;
-  --color-accent: #1c1c1e;
-  --color-accent-text: #f5f4f1;
-  --color-danger: #b3261e;
   --radius-tile: 18px;
   --radius-pill: 999px;
   --ease: 160ms ease;
@@ -27,20 +82,6 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #141416;
-    --color-surface: #1c1c1f;
-    --color-text: #ececee;
-    --color-muted: #9a9aa1;
-    --color-border: #2b2b30;
-    --color-border-strong: #4a4a52;
-    --color-accent: #ececee;
-    --color-accent-text: #141416;
-    --color-danger: #ff8a80;
-  }
 }
 
 body {
@@ -460,4 +501,51 @@ button:focus-visible {
   min-height: 1.25rem;
   margin: 0;
   color: var(--color-danger);
+}
+
+/* Theme picker (P12) */
+.idle-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.theme-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.theme-picker select {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  padding: 0.25rem 0.5rem;
+}
+
+/* Zen mode (P12): only the clock while a session is timed. */
+.zen-toggle[aria-pressed="true"] {
+  border-color: var(--color-accent);
+}
+
+.timer-run :is(.timer-name, .timer-phase, .timer-cycles, .timer-prompt, .timer-controls) {
+  transition: opacity 400ms ease;
+}
+
+:root[data-zen="on"] .timer-run[data-timed] :is(.timer-name, .timer-phase, .timer-cycles, .timer-prompt) {
+  opacity: 0;
+}
+
+:root[data-zen="on"] .timer-run[data-timed]:not([data-reveal]) .timer-controls {
+  opacity: 0;
+  pointer-events: none;
+}
+
+:root[data-zen="on"] .timer-run[data-timed]:not([data-reveal]) {
+  cursor: none;
 }

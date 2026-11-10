@@ -5,6 +5,13 @@ import type { Preset } from "../presets/presets.types";
 import { discardSession, saveSession } from "../sessions/session.api";
 import { HISTORY_TEMPLATE, mountHistory } from "../history/history";
 import {
+  THEME_PICKER_TEMPLATE,
+  applyTheme,
+  bindThemePicker,
+  bindZenMode,
+  loadPreferences,
+} from "../preferences/preferences";
+import {
   continueSession,
   endSession,
   discardPendingSession,
@@ -66,7 +73,10 @@ const TEMPLATE = `
       </div>
     </div>
     ${SETUP_TEMPLATE}
-    <button type="button" class="history-open" data-ref="historyOpen">History</button>
+    <div class="idle-links" data-ref="idleLinks">
+      <button type="button" class="history-open" data-ref="historyOpen">History</button>
+      ${THEME_PICKER_TEMPLATE}
+    </div>
 
     <div class="timer-run" data-ref="run" hidden>
       <p class="timer-name" data-ref="name"></p>
@@ -82,6 +92,7 @@ const TEMPLATE = `
         <button type="button" data-action="end">End session</button>
         <button type="button" data-action="save" class="button-primary">Save session</button>
         <button type="button" data-action="discard">Discard</button>
+        <button type="button" class="zen-toggle" data-ref="zenToggle" aria-pressed="false">Zen</button>
       </div>
       <p class="timer-cycles" data-ref="cycles"></p>
     </div>
@@ -99,6 +110,9 @@ interface Refs {
   resumeNew: HTMLButtonElement;
   history: HTMLElement;
   historyOpen: HTMLButtonElement;
+  idleLinks: HTMLElement;
+  themePicker: HTMLElement;
+  zenToggle: HTMLButtonElement;
   presets: HTMLElement;
   run: HTMLElement;
   name: HTMLElement;
@@ -114,6 +128,14 @@ interface Refs {
 export async function mountTimer(root: HTMLElement): Promise<void> {
   root.innerHTML = TEMPLATE;
   const refs = collectRefs(root);
+
+  const preferences = await loadPreferences();
+  applyTheme(preferences.theme);
+  const showError = (message: string): void => {
+    refs.error.textContent = message;
+  };
+  bindThemePicker(refs.themePicker, preferences.theme, showError);
+  bindZenMode(refs.run, refs.zenToggle, preferences.zenMode, showError);
 
   let latest: TimerSnapshot | null = null;
   let receivedAt = 0;
@@ -320,6 +342,9 @@ function collectRefs(root: HTMLElement): Refs {
     resumeNew: ref<HTMLButtonElement>("resumeNew"),
     history: ref("history"),
     historyOpen: ref<HTMLButtonElement>("historyOpen"),
+    idleLinks: ref("idleLinks"),
+    themePicker: ref("themePicker"),
+    zenToggle: ref<HTMLButtonElement>("zenToggle"),
     presets: ref("presets"),
     run: ref("run"),
     name: ref("name"),
@@ -351,11 +376,15 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
   // The resume prompt and the History view each replace the setup form.
   const overlay = !refs.resume.hidden || !refs.history.hidden;
   refs.setup.hidden = status !== "idle" || overlay;
-  refs.historyOpen.hidden = status !== "idle" || overlay;
+  refs.idleLinks.hidden = status !== "idle" || overlay;
   if (status !== "idle") {
     refs.history.hidden = true;
   }
   refs.run.hidden = status === "idle";
+  // Zen mode only reduces the view while a focus, break or countdown is
+  // running or paused; decision prompts always stay visible.
+  refs.run.toggleAttribute("data-timed", status === "running" || status === "paused");
+  refs.zenToggle.hidden = !(status === "running" || status === "paused");
 
   refs.name.textContent = snapshot.config?.name ?? "";
   refs.phase.textContent = phaseLabel(snapshot);
