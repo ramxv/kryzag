@@ -53,7 +53,7 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - Saving a session stores the time-block configuration and the session name.
 - If Kryos closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
 - Kryos exposes a history of past saved study sessions; saved and suggested configurations are offered as presets in the setup screen.
-- The application opens in fullscreen and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
+- The application opens maximized and provides Zen mode and three themes: **Helios**, **Selene**, and **Eos**.
 
 ## High-Level Architecture
 
@@ -250,8 +250,8 @@ These are **architecture candidates**, not a finalized database schema. Do not e
 
 ## Desktop Behavior
 
-- **Fullscreen:** request fullscreen at startup through Tauri's window APIs; account for platform behavior when implementing and testing.
-- **Zen mode:** a UI presentation mode that hides nonessential controls without altering timer semantics.
+- **Window size:** open maximized (`"maximized": true` in `tauri.conf.json`). Startup fullscreen was dropped because it does not fit tiling window managers.
+- **Zen mode:** a UI presentation mode that hides nonessential controls and makes the window fullscreen while a session is shown, without altering timer semantics.
 - **Themes:** Helios, Selene, and Eos should be implemented as CSS design tokens/variables, not duplicated style sheets for every view.
 - **Notifications and sound:** Rust coordinates domain events; infrastructure adapters integrate with Tauri/OS facilities. Respect OS permissions and audio availability.
 

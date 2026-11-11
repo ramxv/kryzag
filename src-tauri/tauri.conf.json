@@ -14,7 +14,7 @@
     "windows": [
       {
         "title": "Kryos",
-        "fullscreen": true,
+        "maximized": true,
         "width": 800,
         "height": 600
       }

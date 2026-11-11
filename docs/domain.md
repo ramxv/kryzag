@@ -13,7 +13,7 @@ The user is the one in charge of settings his own time blocking.
 
 ### 0. Kryos General App Rules
 
-- Always open the app on full screen.
+- Always open the app maximized.
 - Zen mode option.
 - Themes:
 	- Helios

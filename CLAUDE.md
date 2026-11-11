@@ -31,5 +31,5 @@ The code is still the Tauri 2 + vanilla TS template (a single `greet` command in
 - Focus duration must be strictly greater than break duration.
 - When focus completes, Kryos sends a notification and plays a sound, then starts a 10s countdown that begins the break automatically. If the user pauses during that countdown, ask whether to continue or end the session.
 - Reset restarts the **current interval**, not the whole session. Breaks can be skipped. A session counts as completed only after a full focus/break cycle. Saving stores the configuration and the session name. Session notes were removed from scope; don't add them back. If Kryos closes mid-session, it saves the last configuration and offers to resume the session or start a new one.
-- The app opens fullscreen. The window config in `tauri.conf.json` is still the template's 800×600.
+- The app opens maximized (not fullscreen, which misbehaves under tiling window managers). Zen mode switches the window to fullscreen while a session is shown and back when it ends or Zen is turned off.
 - History lists past saved study sessions; saved and suggested time blocks are the presets shown on the setup screen.

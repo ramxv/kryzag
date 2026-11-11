@@ -2,6 +2,7 @@ import { isAppError } from "../../shared/types/app-error";
 import { icon, type IconName } from "../../shared/ui/icons";
 import { getPreferences, setTheme, setZenMode } from "./preferences.api";
 import type { Preferences, ThemeChoice } from "./preferences.types";
+import { setWindowFullscreen } from "./window.api";
 
 const DEFAULTS: Preferences = { theme: "system", zenMode: false };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -146,8 +147,10 @@ export interface ZenMode {
 
 /**
  * Zen mode: while a session is timed (see `data-timed` on the run view), only
- * the clock shows. Activity reveals the controls for a few seconds. The timer
- * itself is never affected.
+ * the clock shows. Activity reveals the controls for a few seconds. While Zen
+ * is on and a session is shown, the window goes fullscreen; it returns to its
+ * normal (maximized) size on the setup screen or when Zen is turned off. The
+ * timer itself is never affected.
  */
 export function bindZenMode(
   run: HTMLElement,
@@ -158,9 +161,22 @@ export function bindZenMode(
   const root = document.documentElement;
   let enabled = initial;
   let hideTimer: number | undefined;
+  let fullscreen = false;
+
+  const syncFullscreen = (): void => {
+    const wanted = enabled && !run.hidden;
+    if (wanted === fullscreen) {
+      return;
+    }
+    fullscreen = wanted;
+    setWindowFullscreen(wanted).catch((error: unknown) => {
+      console.error("Could not change fullscreen", error);
+    });
+  };
 
   const show = (): void => {
     root.dataset.zen = enabled ? "on" : "off";
+    syncFullscreen();
     button.setAttribute("aria-pressed", String(enabled));
     button.title = enabled ? "Leave Zen mode (Z)" : "Zen mode: show only the clock (Z)";
   };
@@ -205,6 +221,12 @@ export function bindZenMode(
       return;
     }
     reveal();
+  });
+
+  // The run view is shown and hidden as the session starts and ends.
+  new MutationObserver(syncFullscreen).observe(run, {
+    attributes: true,
+    attributeFilter: ["hidden"],
   });
 
   show();
