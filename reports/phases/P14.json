@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P14",
+  "phase_title": "Focus music from a local playlist",
+  "status": "completed",
+  "completed_at": "2026-11-10T23:01:41-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "a11b6ba",
+  "summary": "Kryos plays the user's own music from a local folder while they focus. User decisions on 2026-11-10: a local playlist instead of Spotify, and music pauses on breaks; later, explicit Pause/Play controls. The backend has modules/music (domain, library, repository, service, commands) and the infrastructure/music_player.rs rodio thread. A follower thread plays music only while a focus interval is running and emits music://state. The folder picker is tauri-plugin-dialog, called from Rust only. The user moved the UI from the agent's Settings item and timer-screen bar into a collapsible right-hand music sidebar with a clickable track list, which added music_select and Playlist::select. The work is committed in f77f5d9.",
+  "tasks": [
+    {
+      "task_id": "P14-T01",
+      "title": "Playlist domain and settings",
+      "status": "completed",
+      "acceptance_evidence": [
+        "music::domain: is_track accepts mp3, flac, ogg, oga, wav, m4a and aac (case-insensitive) and rejects other files. Playlist shuffles with a seeded Fisher–Yates permutation, loops, and supports select(index). plays_during is true only for TimerState::Running { phase: Focus }.",
+        "music::library::scan finds tracks in subfolders (up to depth 4), sorted, and returns none for a missing folder.",
+        "music::repository stores music_folder, music_volume and music_enabled in preferences, clamps the volume to 100, falls back to defaults for unreadable values, and leaves other preferences untouched.",
+        "User's database (read-only) after the manual run: music_folder is set (a 28-character path, not reproduced here), music_volume = 51 (not the default 60, so the slider's value was saved), and music_enabled = true."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/music/domain.rs",
+        "src-tauri/src/modules/music/library.rs",
+        "src-tauri/src/modules/music/repository.rs",
+        "src-tauri/src/modules/music/mod.rs",
+        "src-tauri/src/modules/mod.rs",
+        "src-tauri/src/modules/preferences/repository.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml music",
+          "exit_code": 0,
+          "passed": 24,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 24 passed; 174 filtered out'. Domain: supported_extensions_are_tracks, other_files_are_not_tracks, title_drops_folder_and_extension, shuffle_is_a_permutation, shuffle_depends_on_the_seed, playlist_visits_every_track_then_loops, empty_playlist_has_no_current_track, selecting_a_track_makes_it_current_and_the_order_continues, selecting_a_missing_track_changes_nothing, music_plays_only_during_running_focus, gain_is_squared_and_clamped. Library: scan_finds_tracks_in_subfolders_and_ignores_other_files, missing_folder_has_no_tracks. Repository: empty_table_loads_defaults, settings_round_trip, volume_is_clamped_when_saved, unreadable_values_fall_back_to_defaults, music_settings_keep_other_preferences. The 6 service tests are listed under T02."
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P14-T02",
+      "title": "Player and timer sync",
+      "status": "completed",
+      "acceptance_evidence": [
+        "infrastructure/music_player.rs: one thread owns the rodio output and handles Load, Play, Pause, Next, Select and Volume over a channel. It queues the next track when one finishes, skips unreadable files, and opens the output lazily so a missing audio device never blocks the timer.",
+        "music::service::MusicStatus::sync sends Play or Pause only when the wanted state changes. Music is wanted when it is enabled, there are tracks, and focus is running. The commands' follower thread checks the timer every 250 ms and emits music://state on changes and track changes.",
+        "Commands music_get, music_choose_folder (async, blocking folder dialog off the main thread), music_set_enabled, music_set_volume, music_next and music_select are registered.",
+        "Smoke test: the debug binary ran twice with a throwaway data folder (once without and once with a seeded music folder) until the timeout, without a panic.",
+        "Manual: the user reported 'all pass' for starting with focus, pausing on Pause, during the countdown and on breaks, resuming at the same position, next track and volume."
+      ],
+      "files_changed": [
+        "src-tauri/src/infrastructure/music_player.rs",
+        "src-tauri/src/infrastructure/mod.rs",
+        "src-tauri/src/modules/music/service.rs",
+        "src-tauri/src/modules/music/commands.rs",
+        "src-tauri/src/modules/timer/service.rs",
+        "src-tauri/src/lib.rs",
+        "src-tauri/Cargo.toml",
+        "src-tauri/Cargo.lock"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml music",
+          "exit_code": 0,
+          "passed": 24,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "Same run as T01. Service tests: plays_when_focus_starts_and_pauses_when_it_stops, sends_nothing_while_unchanged, switched_off_music_stays_silent_during_focus, turning_music_off_mid_focus_pauses_it, no_tracks_means_no_playback, view_serializes_camel_case ... ok"
+        }
+      ],
+      "test_alternative_reason": "Audio playback itself needs an audio device and real files, so the player thread has no unit tests. Its decisions (when to play, which track) are tested in the domain and service; playback was verified by the user's manual run."
+    },
+    {
+      "task_id": "P14-T03",
+      "title": "Music UI",
+      "status": "completed",
+      "acceptance_evidence": [
+        "src/modules/music/ (music.ts, music.api.ts, music.types.ts) calls invokeCommand only, and `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts.",
+        "The UI is the user's collapsible right sidebar (remembered per device in localStorage). It shows the now-playing track and its status, Pause/Play, Next, a volume slider, the folder picker and a clickable track list. In Zen mode it fades with the other controls and comes back on activity.",
+        "Pause/Play replaced the agent's first on/off speaker button at the user's request ('there is no pause and replay button'). A paused player stays paused across focus intervals and restarts until Play.",
+        "`bun run build` exit 0. The user ran the checklist and reported 'all pass': folder choice, playback following focus, pause and break, next, volume, and settings kept after a restart."
+      ],
+      "files_changed": [
+        "src/modules/music/music.ts",
+        "src/modules/music/music.api.ts",
+        "src/modules/music/music.types.ts",
+        "src/modules/timer/timer.ts",
+        "src/shared/ui/icons.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner (plan Q10). Verified by `bun run build`, the import-boundary grep, the user's manual checklist and a read-only database check."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 198,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 198 passed (174 after the end-session commit d8fb61d); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "Spotify was evaluated and rejected. The Web API only controls another Spotify player, playback control needs Premium, in-app playback needs Widevine DRM that WebKitGTK lacks, and every user would need their own developer app.",
+    "The user asked for explicit Pause/Play controls; they replaced the on/off speaker toggle."
+  ],
+  "remaining_risks": [
+    "There is still no logger backend (P01 risk), so unreadable files, a missing audio device or an unreadable folder are skipped silently.",
+    "If no track in the folder can be decoded, playback stops and does not retry until the play state changes.",
+    "The folder is scanned only when chosen and at startup; files added later appear after choosing the folder again or restarting.",
+    "Music follows the timer through a 250 ms poll, so it can start or stop up to about a quarter of a second after the timer changes.",
+    "music_folder stores an absolute local path in the database; moving or renaming the folder leaves 0 tracks until a new one is chosen."
+  ]
+}

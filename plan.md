@@ -640,11 +640,7 @@
 
 ## Phase P14 — Focus music from a local playlist
 
-- **Status:** in_progress
-- **Progress (2026-11-10):**
-  - T01–T03 are implemented. `cargo test` passes 196 tests (22 new music tests) with no warnings; `cargo fmt --check` and `bun run build` pass.
-  - Smoke test: the debug binary launched twice with a throwaway data folder (once empty, once with a seeded music folder) and ran until the timeout without a panic.
-  - **Waiting on:** the manual checklist (playback needs a real session and audio device).
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P14.json`)
 - **Objective:** Play the user's own music from a local folder while they focus (user request, 2026-11-10).
 - **Depends on:** P04, P05, P12
 - **Source requirements:** user request on 2026-11-10: add playlist music for concentration. Spotify was considered and rejected: the Web API only controls another Spotify player, playback control needs Premium, in-app playback needs Widevine DRM that WebKitGTK lacks, and every user needs their own developer app. The user chose "go with the local playlist, pause music on breaks".
@@ -656,16 +652,16 @@
     - The folder, volume and the play/pause choice are stored in `preferences`. Pause and Play on the music bar override the timer: paused music stays paused, even across focus intervals and restarts, until Play.
     - The folder picker is the Tauri dialog plugin, used from Rust only, so the frontend still calls only `invoke`.
 - **Tasks:**
-  - [ ] **P14-T01 — Playlist domain and settings**
+  - [x] **P14-T01 — Playlist domain and settings**
     - Scope/deliverable: `modules/music/` with track scanning, a shuffled looping playlist, the rule for when music plays, and settings stored in `preferences`.
     - Acceptance criteria: unsupported files are ignored; the shuffle is a permutation; the playlist loops; music plays only during a running focus; settings round-trip and fall back to defaults.
     - Unit tests to add/run: `music` domain and repository tests.
-  - [ ] **P14-T02 — Player and timer sync**
+  - [x] **P14-T02 — Player and timer sync**
     - Scope/deliverable: an audio player thread (rodio) that plays, pauses, skips and sets volume, follows the timer through the ticker, and emits `music://state` when the track changes. Commands: `music_get`, `music_choose_folder`, `music_set_enabled`, `music_set_volume`, `music_next`.
     - Acceptance criteria: music starts with focus, pauses on pause, countdown and break, and resumes at the same position; unreadable files are skipped; no audio device or an empty folder never blocks the timer.
     - Unit tests to add/run: the sync rule is unit-tested; playback itself is verified manually (it needs an audio device).
-  - [ ] **P14-T03 — Music UI**
-    - Scope/deliverable: a music section in Settings (choose folder, track count) and a music bar on the timer screen (track name, play/pause, next, volume), hidden in Zen mode like the other controls.
+  - [x] **P14-T03 — Music UI**
+    - Scope/deliverable: a collapsible right-hand music sidebar (the user's redesign of the agent's first Settings item and timer bar): the now-playing track, Pause/Play, Next, volume, the folder picker and a clickable track list. It fades in Zen mode like the other controls.
     - Acceptance criteria (manual): choose a folder, then start a session and hear music; pause and break stop it; next and volume work; the choice persists after a restart.
     - Unit tests to add/run: none possible (Q10). Manual checklist.
 - **Phase verification:** new unit tests, REG, and the manual checklist.
