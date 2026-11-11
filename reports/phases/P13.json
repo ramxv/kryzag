@@ -1,0 +1,134 @@
+{
+  "schema_version": "1.0",
+  "phase_id": "P13",
+  "phase_title": "Manage presets and history",
+  "status": "completed",
+  "completed_at": "2026-11-10T22:10:02-05:00",
+  "source_plan": "plan.md",
+  "source_commit": "d1d8244",
+  "summary": "The user's own presets can be edited and deleted, suggested presets can be deleted, and history can be cleared. User decisions on 2026-11-10: suggested presets are delete-only, and history is cleared all at once. The backend adds presets_update, presets_delete and history_clear, and session saving now stores a NULL preset link when the preset was deleted mid-session. The frontend adds edit and delete actions on sidebar preset rows, an inline editor, a Clear history button, and confirm-by-second-click for destructive actions. Changes are uncommitted on top of d1d8244. The same working tree also holds a separate, user-requested window change (maximized start, Zen fullscreen); it is not part of this phase and was verified by the user's own check.",
+  "tasks": [
+    {
+      "task_id": "P13-T01",
+      "title": "Edit and delete presets (backend)",
+      "status": "completed",
+      "acceptance_evidence": [
+        "presets::service::update validates via TimeBlockConfig::new like a save, rejects a duplicate of another preset ('preset.duplicate'), rejects suggested presets ('preset.suggested_read_only'), and allows keeping its own values. delete works for user and suggested presets; a missing id returns 'preset.not_found' for both update and delete.",
+        "sessions::repository::save inserts config_id via a subquery on time_block_configs, so a session whose preset was deleted mid-session saves with config_id NULL (session_saved_after_its_preset_was_deleted).",
+        "presets_update and presets_delete are registered in generate_handler!.",
+        "User's database (read-only) after the manual run: the duplicate user 'Classic' (id 3) is gone, and 'Math Session' (id 4) and 'Devops' (id 5) are also gone. The edit itself cannot be confirmed from data because the edited preset was later deleted; it rests on the user's 'all pass' and the update unit tests."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/presets/repository.rs",
+        "src-tauri/src/modules/presets/service.rs",
+        "src-tauri/src/modules/presets/commands.rs",
+        "src-tauri/src/modules/sessions/repository.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml presets",
+          "exit_code": 0,
+          "passed": 36,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 36 passed; 131 filtered out'. New: update_changes_name_and_durations, update_rejects_invalid_config_without_change, update_rejects_suggested_preset, update_rejects_duplicate_of_other_preset, update_keeping_own_values_is_allowed, update_missing_preset_not_found, delete_removes_user_preset, delete_removes_suggested_preset, delete_missing_preset_not_found ... ok"
+        },
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml session_saved_after",
+          "exit_code": 0,
+          "passed": 1,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 1 passed; 166 filtered out': session_saved_after_its_preset_was_deleted ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P13-T02",
+      "title": "Clear history (backend)",
+      "status": "completed",
+      "acceptance_evidence": [
+        "history::repository::clear runs DELETE FROM study_sessions; intervals go through ON DELETE CASCADE. history_clear returns the number removed and is registered.",
+        "User's database (read-only) after the manual run: study_sessions 0, session_intervals 0, active_session 0, and the remaining presets (Work Session, suggested Classic) are intact."
+      ],
+      "files_changed": [
+        "src-tauri/src/modules/history/repository.rs",
+        "src-tauri/src/modules/history/commands.rs",
+        "src-tauri/src/lib.rs"
+      ],
+      "unit_tests": [
+        {
+          "command": "cargo test --manifest-path src-tauri/Cargo.toml history",
+          "exit_code": 0,
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "evidence": "'test result: ok. 9 passed; 158 filtered out'. New: clear_removes_all_sessions_and_intervals, clear_keeps_presets_and_active_session, clear_on_empty_history_is_ok ... ok"
+        }
+      ],
+      "test_alternative_reason": null
+    },
+    {
+      "task_id": "P13-T03",
+      "title": "Sidebar UI",
+      "status": "completed",
+      "acceptance_evidence": [
+        "preset-picker.ts renders .preset-row items with an edit action (user presets only) and a delete action (all presets), plus an inline editor (name, focus, break; Enter saves, Escape or Cancel cancels) using the setup form's validate/sanitizeDuration. history.ts adds a Clear history button, hidden when the list is empty. shared/ui/confirm.ts arms on the first click and runs on a second click within 4 s; blur or the timeout disarms it.",
+        "`bun run build` exit 0, and `grep -rln \"@tauri-apps/api/core\" src` lists only src/shared/utils/invoke.ts.",
+        "The user ran the 5-step checklist in `bun run tauri dev` and reported 'all pass'. The database state matches steps 4 and 5. Deleting the suggested Classic was optional in the checklist and was not done (it is still present); it is covered by delete_removes_suggested_preset."
+      ],
+      "files_changed": [
+        "src/shared/ui/confirm.ts",
+        "src/shared/ui/icons.ts",
+        "src/modules/presets/preset-picker.ts",
+        "src/modules/presets/presets.api.ts",
+        "src/modules/history/history.ts",
+        "src/modules/history/history.api.ts",
+        "src/modules/timer/timer-setup.ts",
+        "src/modules/timer/timer.ts",
+        "src/styles.css"
+      ],
+      "unit_tests": [],
+      "test_alternative_reason": "No frontend test runner (plan Q10). Verified by `bun run build`, the import-boundary grep, the user's manual checklist and a read-only database check."
+    }
+  ],
+  "regression_tests": [
+    {
+      "command": "cargo fmt --manifest-path src-tauri/Cargo.toml --check",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "No formatting differences. This is a format check, so there are no test counts."
+    },
+    {
+      "command": "cargo test --manifest-path src-tauri/Cargo.toml",
+      "exit_code": 0,
+      "passed": 167,
+      "failed": 0,
+      "skipped": 0,
+      "evidence": "lib: 167 passed (154 before this phase); bin and doc-tests: 0. No compiler warnings."
+    },
+    {
+      "command": "bun run build",
+      "exit_code": 0,
+      "passed": null,
+      "failed": null,
+      "skipped": null,
+      "evidence": "tsc and vite build succeeded. This is a build, so there are no test counts."
+    }
+  ],
+  "test_corrections": [],
+  "issues_resolved": [
+    "The P11 risk that sessions could not be removed from History is partly resolved: history can be cleared all at once (per-session delete was not requested).",
+    "Deleting a preset during a session that started from it no longer breaks saving that session."
+  ],
+  "remaining_risks": [
+    "Clearing history is irreversible; the only safeguard is the second-click confirmation.",
+    "Deleting the suggested Classic is permanent: migration 0002 does not re-seed it, and there is no restore option.",
+    "Preset actions appear on hover or focus, so they are less discoverable on touch input.",
+    "A hard-coded rgb() box-shadow in styles.css (from commit b9987fb) sits outside the theme tokens; it predates this phase and was left unchanged."
+  ]
+}

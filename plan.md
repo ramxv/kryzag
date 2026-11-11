@@ -603,3 +603,37 @@
 - **Phase verification:** preferences unit tests, REG, and the manual checklist.
 - **Completion gate:** all tasks verified, Q8 and Q9 resolved, REG passes, report written.
 - **Report:** `reports/phases/P12.json`
+
+## Phase P13 — Manage presets and history
+
+- **Status:** completed (2026-11-10; evidence in `reports/phases/P13.json`)
+- **Objective:** Let the user edit and delete presets and clear their session history (user request, 2026-11-10).
+- **Depends on:** P07, P11
+- **Source requirements:** user request on 2026-11-10: "the history should be able to be cleared. and the presets should be able to be edited and deleted."
+- **Decisions (user, 2026-11-10):**
+  - The user's own presets can be edited (name, focus, break) and deleted.
+  - Suggested presets can be deleted but not edited.
+  - History is cleared all at once, with a confirmation step. Presets and the resumable session aren't touched.
+  - Agent defaults: deleting or clearing asks for confirmation, and saved sessions keep their snapshot when a preset is edited or deleted.
+- **Tasks:**
+  - [x] **P13-T01 — Edit and delete presets (backend)**
+    - Scope/deliverable: `presets_update` and `presets_delete` commands with service rules, and session saving that tolerates a deleted preset.
+    - Depends on: P07-T02
+    - Acceptance criteria:
+      - An edit validates like a save, rejects duplicates of other presets, and rejects suggested presets.
+      - Delete works for user and suggested presets; a missing id returns not-found.
+      - A session started from a preset that is later deleted still saves, with no preset link.
+    - Unit tests to add/run: update and delete success and error cases; `session_saved_after_its_preset_was_deleted`.
+  - [x] **P13-T02 — Clear history (backend)**
+    - Scope/deliverable: a `history_clear` command that deletes every saved session and its intervals in one statement.
+    - Depends on: P11-T01
+    - Acceptance criteria: history is empty afterwards; presets and `active_session` are unchanged; clearing an empty history succeeds.
+    - Unit tests to add/run: `clear_removes_all_sessions_and_intervals`, `clear_keeps_presets_and_active_session`, `clear_on_empty_history_is_ok`.
+  - [x] **P13-T03 — Sidebar UI**
+    - Scope/deliverable: edit and delete actions on preset rows (delete only for suggested presets), an inline editor, and a "Clear history" button in the History tab. Each destructive action asks for confirmation.
+    - Depends on: P13-T01, P13-T02
+    - Acceptance criteria (manual): edit a preset and it changes; delete a user preset and a suggested one; clear history; cancelling a confirmation changes nothing.
+    - Unit tests to add/run: none possible (Q10). Manual checklist.
+- **Phase verification:** new unit tests, REG, and the manual checklist.
+- **Completion gate:** all tasks verified, REG passes, report written.
+- **Report:** `reports/phases/P13.json`
