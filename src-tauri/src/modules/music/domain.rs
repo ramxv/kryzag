@@ -31,6 +31,54 @@ pub fn track_title(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// The file's extension in lowercase, such as "mp3", or "" when it has none.
+pub fn track_extension(path: &Path) -> String {
+    path.extension()
+        .map(|extension| extension.to_string_lossy().to_lowercase())
+        .unwrap_or_default()
+}
+
+/// What the UI shows for one track. Tags are optional: `title` falls back to
+/// the file name, and the others are `None` when the file doesn't have them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackInfo {
+    pub title: String,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    /// Lowercase file extension, such as "mp3".
+    pub extension: String,
+    /// Whole seconds, when the file header states the length.
+    pub duration_seconds: Option<u64>,
+}
+
+/// Tags read from a file; every field is optional.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct TrackTags {
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    pub album: Option<String>,
+    pub duration_seconds: Option<u64>,
+}
+
+impl TrackInfo {
+    /// Combines the file's path with whatever tags could be read. Blank tags
+    /// count as missing, and a zero duration as unknown.
+    pub fn new(path: &Path, tags: TrackTags) -> Self {
+        let present = |text: Option<String>| {
+            text.map(|text| text.trim().to_owned())
+                .filter(|text| !text.is_empty())
+        };
+        Self {
+            title: present(tags.title).unwrap_or_else(|| track_title(path)),
+            artist: present(tags.artist),
+            album: present(tags.album),
+            extension: track_extension(path),
+            duration_seconds: tags.duration_seconds.filter(|&seconds| seconds > 0),
+        }
+    }
+}
+
 /// Music plays only while a focus interval is running. It pauses when focus
 /// is paused, during the transition countdown (so the focus-complete sound is
 /// heard), during breaks (user decision, P14), at decision prompts and when no
@@ -172,6 +220,52 @@ mod tests {
         ] {
             assert!(!is_track(Path::new(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn extension_is_lowercase_and_empty_when_missing() {
+        assert_eq!(track_extension(Path::new("/music/Song.FLAC")), "flac");
+        assert_eq!(track_extension(Path::new("/music/noextension")), "");
+    }
+
+    #[test]
+    fn track_info_uses_tags_when_present() {
+        let info = TrackInfo::new(
+            Path::new("/music/01 track.mp3"),
+            TrackTags {
+                title: Some("Weightless".into()),
+                artist: Some("Marconi Union".into()),
+                album: Some("Weightless".into()),
+                duration_seconds: Some(480),
+            },
+        );
+        assert_eq!(
+            info,
+            TrackInfo {
+                title: "Weightless".into(),
+                artist: Some("Marconi Union".into()),
+                album: Some("Weightless".into()),
+                extension: "mp3".into(),
+                duration_seconds: Some(480),
+            }
+        );
+    }
+
+    #[test]
+    fn track_info_falls_back_to_the_file_name() {
+        let info = TrackInfo::new(
+            Path::new("/music/Rain Sounds.ogg"),
+            TrackTags {
+                title: Some("   ".into()),
+                artist: Some(String::new()),
+                album: None,
+                duration_seconds: Some(0),
+            },
+        );
+        assert_eq!(info.title, "Rain Sounds");
+        assert_eq!(info.artist, None);
+        assert_eq!(info.extension, "ogg");
+        assert_eq!(info.duration_seconds, None);
     }
 
     #[test]

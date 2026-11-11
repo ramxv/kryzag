@@ -3,7 +3,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::domain::is_track;
+use lofty::prelude::*;
+
+use super::domain::{TrackInfo, TrackTags, is_track};
 
 /// How deep to look into subfolders, so a huge tree can't stall the app.
 const MAX_DEPTH: usize = 4;
@@ -15,6 +17,29 @@ pub fn scan(folder: &Path) -> Vec<PathBuf> {
     collect(folder, 0, &mut tracks);
     tracks.sort();
     tracks
+}
+
+/// The track's tags and length, read from its header only. A file whose
+/// header can't be read still gets a title (its file name) and extension.
+pub fn read_info(path: &Path) -> TrackInfo {
+    let tags = match lofty::read_from_path(path) {
+        Ok(file) => {
+            let tag = file.primary_tag().or_else(|| file.first_tag());
+            let text =
+                |value: Option<std::borrow::Cow<'_, str>>| value.map(|value| value.into_owned());
+            TrackTags {
+                title: tag.and_then(|tag| text(tag.title())),
+                artist: tag.and_then(|tag| text(tag.artist())),
+                album: tag.and_then(|tag| text(tag.album())),
+                duration_seconds: Some(file.properties().duration().as_secs()),
+            }
+        }
+        Err(error) => {
+            log::error!("could not read tags of {}: {error}", path.display());
+            TrackTags::default()
+        }
+    };
+    TrackInfo::new(path, tags)
 }
 
 fn collect(folder: &Path, depth: usize, tracks: &mut Vec<PathBuf>) {
@@ -78,6 +103,33 @@ mod tests {
             ]
         );
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn unreadable_file_still_has_a_title_and_extension() {
+        let folder = temp_folder("info");
+        let path = folder.join("Not Really Audio.mp3");
+        fs::write(&path, b"not an mp3").unwrap();
+
+        let info = read_info(&path);
+
+        assert_eq!(info.title, "Not Really Audio");
+        assert_eq!(info.extension, "mp3");
+        assert_eq!(info.artist, None);
+        assert_eq!(info.duration_seconds, None);
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn reads_the_length_of_a_real_file() {
+        // The bundled focus-complete sound is a short WAV with no tags.
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sounds/focus-complete.wav");
+
+        let info = read_info(&path);
+
+        assert_eq!(info.title, "focus-complete");
+        assert_eq!(info.extension, "wav");
+        assert_eq!(info.artist, None);
     }
 
     #[test]

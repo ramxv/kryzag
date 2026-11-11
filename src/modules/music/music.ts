@@ -9,7 +9,7 @@ import {
   setMusicEnabled,
   setMusicVolume,
 } from "./music.api";
-import type { MusicView } from "./music.types";
+import type { MusicView, TrackInfo } from "./music.types";
 
 /** Volume changes are saved after the slider rests this long. */
 const VOLUME_DEBOUNCE_MS = 120;
@@ -80,28 +80,44 @@ export async function mountMusic(
 
   let current: MusicView | null = null;
   let volumeTimer: number | undefined;
-  /** The track titles currently rendered, to skip needless rebuilds. */
+  /** The tracks currently rendered, to skip needless rebuilds. */
   let listed = "";
 
   const renderTracks = (view: MusicView): void => {
-    const key = view.tracks.join("\n");
+    const key = JSON.stringify(view.tracks);
     if (key !== listed) {
       listed = key;
       list.replaceChildren(
-        ...view.tracks.map((title, index) => {
+        ...view.tracks.map((info, index) => {
           const item = document.createElement("li");
           const button = document.createElement("button");
           button.type = "button";
           button.className = "music-track-item";
           button.dataset.index = String(index);
-          button.title = title;
+          button.title = describe(info);
           const number = document.createElement("span");
           number.className = "music-track-number";
           number.textContent = String(index + 1);
           const name = document.createElement("span");
           name.className = "music-track-name";
-          name.textContent = title;
-          button.append(number, name);
+          name.textContent = info.title;
+          const meta = document.createElement("span");
+          meta.className = "music-track-meta";
+          meta.textContent =
+            [info.artist, info.album].filter(Boolean).join(" · ") || "Unknown artist";
+          const text = document.createElement("span");
+          text.className = "music-track-text";
+          text.append(name, meta);
+          const length = document.createElement("span");
+          length.className = "music-track-length";
+          length.textContent = formatLength(info.durationSeconds);
+          const extension = document.createElement("span");
+          extension.className = "music-track-ext";
+          extension.textContent = info.extension.toUpperCase();
+          const side = document.createElement("span");
+          side.className = "music-track-side";
+          side.append(length, extension);
+          button.append(number, text, side);
           item.append(button);
           return item;
         }),
@@ -130,12 +146,12 @@ export async function mountMusic(
 
     player.hidden = view.trackCount === 0;
     player.toggleAttribute("data-playing", view.playing);
-    track.textContent = view.track ?? "Nothing playing";
-    status.textContent = view.playing
-      ? "Playing"
-      : view.enabled
-        ? "Plays while you focus"
-        : "Paused";
+    track.textContent = view.track?.title ?? "Nothing playing";
+    track.title = view.track ? describe(view.track) : "";
+    const state = view.playing ? "Playing" : view.enabled ? "Plays while you focus" : "Paused";
+    status.textContent = [state, view.track?.artist, formatLength(view.track?.durationSeconds ?? null)]
+      .filter(Boolean)
+      .join(" · ");
     toggle.setAttribute("aria-pressed", String(view.enabled));
     const label = view.enabled ? "Pause music" : "Play music";
     toggle.setAttribute("aria-label", label);
@@ -175,6 +191,30 @@ export async function mountMusic(
 
   await onMusicState(show);
   run(getMusic());
+}
+
+/** Seconds as m:ss (or h:mm:ss), or "" when unknown. */
+function formatLength(seconds: number | null): string {
+  if (seconds === null) {
+    return "";
+  }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}`
+    : `${minutes}:${rest}`;
+}
+
+/** Full details for a tooltip: title, artist, album, format and length. */
+function describe(info: TrackInfo): string {
+  const details = [
+    info.artist,
+    info.album,
+    info.extension.toUpperCase(),
+    formatLength(info.durationSeconds),
+  ].filter(Boolean);
+  return details.length > 0 ? `${info.title}\n${details.join(" · ")}` : info.title;
 }
 
 function lastSegment(path: string): string {

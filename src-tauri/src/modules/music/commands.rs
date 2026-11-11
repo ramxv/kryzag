@@ -40,8 +40,16 @@ pub fn setup(app: &AppHandle) -> Result<(), AppError> {
     }));
     app.manage(Music::new(settings, player));
 
+    // Scanning reads every track's tags, so it runs off the startup path and
+    // announces the result when done.
     if let Some(folder) = folder {
-        app.state::<Music>().load_folder(Path::new(&folder))?;
+        let app = app.clone();
+        thread::spawn(
+            move || match app.state::<Music>().load_folder(Path::new(&folder)) {
+                Ok(view) => emit(&app, &view),
+                Err(error) => log::error!("could not load the music folder: {error}"),
+            },
+        );
     }
     spawn_follower(app.clone());
     Ok(())

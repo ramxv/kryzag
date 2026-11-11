@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 
-use super::domain::{self, MusicSettings, Playlist};
+use super::domain::{self, MusicSettings, Playlist, TrackInfo};
 use super::library;
 use crate::infrastructure::music_player::{MusicPlayer, PlayerCommand};
 use crate::shared::error::AppError;
@@ -19,14 +19,27 @@ pub struct MusicView {
     pub volume: u8,
     pub enabled: bool,
     pub track_count: usize,
-    /// Every track in the folder, in folder order, by title.
-    pub tracks: Vec<String>,
-    /// Title of the current track.
-    pub track: Option<String>,
+    /// Every track in the folder, in folder order, with its metadata.
+    pub tracks: Vec<TrackInfo>,
+    /// The current track, if any.
+    pub track: Option<TrackInfo>,
     /// Index of the current track in `tracks`.
     pub current: Option<usize>,
     /// Whether music is playing right now (on, with tracks, during focus).
     pub playing: bool,
+}
+
+/// A track in the loaded folder.
+#[derive(Debug, Clone)]
+pub struct Track {
+    pub path: PathBuf,
+    pub info: TrackInfo,
+}
+
+impl Track {
+    pub fn new(path: PathBuf, info: TrackInfo) -> Self {
+        Self { path, info }
+    }
 }
 
 /// The playback decision, kept apart from the player so it can be tested.
@@ -34,7 +47,7 @@ pub struct MusicView {
 pub struct MusicStatus {
     pub settings: MusicSettings,
     /// The folder's tracks, in the order the playlist was loaded with.
-    pub tracks: Vec<PathBuf>,
+    pub tracks: Vec<Track>,
     pub current: Option<usize>,
     focus_running: bool,
     /// What the player was last told.
@@ -71,14 +84,11 @@ impl MusicStatus {
             volume: self.settings.volume,
             enabled: self.settings.enabled,
             track_count: self.tracks.len(),
-            tracks: self
-                .tracks
-                .iter()
-                .map(|path| domain::track_title(path))
-                .collect(),
+            tracks: self.tracks.iter().map(|track| track.info.clone()).collect(),
             track: self
                 .current
-                .map(|index| domain::track_title(&self.tracks[index])),
+                .and_then(|index| self.tracks.get(index))
+                .map(|track| track.info.clone()),
             current: self.current,
             playing: self.playing,
         }
@@ -105,13 +115,18 @@ impl Music {
 
     /// Scans `folder` and plays its tracks from now on.
     pub fn load_folder(&self, folder: &Path) -> Result<MusicView, AppError> {
-        let tracks = library::scan(folder);
+        let paths = library::scan(folder);
+        // Read the metadata before taking the lock: it touches every file.
+        let tracks: Vec<Track> = paths
+            .iter()
+            .map(|path| Track::new(path.clone(), library::read_info(path)))
+            .collect();
         let mut status = self.lock()?;
         status.settings.folder = Some(folder.to_string_lossy().into_owned());
-        status.tracks = tracks.clone();
+        status.tracks = tracks;
         status.current = None;
         self.player
-            .send(PlayerCommand::Load(Playlist::new(tracks, seed())));
+            .send(PlayerCommand::Load(Playlist::new(paths, seed())));
         self.resync(&mut status);
         Ok(status.view())
     }
@@ -171,7 +186,7 @@ impl Music {
     pub fn set_track(&self, track: Option<&Path>) -> Result<MusicView, AppError> {
         let mut status = self.lock()?;
         status.current =
-            track.and_then(|track| status.tracks.iter().position(|path| path == track));
+            track.and_then(|track| status.tracks.iter().position(|known| known.path == track));
         Ok(status.view())
     }
 
@@ -200,7 +215,14 @@ mod tests {
 
     fn ready() -> MusicStatus {
         let mut status = MusicStatus::new(MusicSettings::default());
-        status.tracks = vec!["a.mp3".into(), "b.mp3".into(), "c.mp3".into()];
+        status.tracks = ["a.mp3", "b.mp3", "c.mp3"]
+            .into_iter()
+            .map(|name| {
+                let path = PathBuf::from(name);
+                let info = TrackInfo::new(&path, domain::TrackTags::default());
+                Track::new(path, info)
+            })
+            .collect();
         status
     }
 
@@ -252,6 +274,18 @@ mod tests {
     }
 
     #[test]
+    fn view_includes_the_current_track_metadata() {
+        let mut status = ready();
+        status.current = Some(1);
+        let view = status.view();
+        assert_eq!(
+            view.track.as_ref().map(|track| track.title.as_str()),
+            Some("b")
+        );
+        assert_eq!(view.track.map(|track| track.extension), Some("mp3".into()));
+    }
+
+    #[test]
     fn view_serializes_camel_case() {
         let value = serde_json::to_value(ready().view()).unwrap();
         assert_eq!(
@@ -261,7 +295,11 @@ mod tests {
                 "volume": 60,
                 "enabled": true,
                 "trackCount": 3,
-                "tracks": ["a", "b", "c"],
+                "tracks": [
+                    {"title": "a", "artist": null, "album": null, "extension": "mp3", "durationSeconds": null},
+                    {"title": "b", "artist": null, "album": null, "extension": "mp3", "durationSeconds": null},
+                    {"title": "c", "artist": null, "album": null, "extension": "mp3", "durationSeconds": null},
+                ],
                 "track": null,
                 "current": null,
                 "playing": false,
