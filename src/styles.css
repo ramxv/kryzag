@@ -1175,6 +1175,10 @@ button:focus-visible {
   white-space: nowrap;
 }
 
+.music-track-meta:empty {
+  display: none;
+}
+
 .music-track-meta {
   color: var(--color-muted);
   font-size: 0.75rem;

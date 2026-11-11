@@ -94,7 +94,7 @@ export async function mountMusic(
           button.type = "button";
           button.className = "music-track-item";
           button.dataset.index = String(index);
-          button.title = describe(info);
+          button.title = describe(info, { artist: false });
           const number = document.createElement("span");
           number.className = "music-track-number";
           number.textContent = String(index + 1);
@@ -103,8 +103,7 @@ export async function mountMusic(
           name.textContent = info.title;
           const meta = document.createElement("span");
           meta.className = "music-track-meta";
-          meta.textContent =
-            [info.artist, info.album].filter(Boolean).join(" · ") || "Unknown artist";
+          meta.textContent = info.album ?? "";
           const text = document.createElement("span");
           text.className = "music-track-text";
           text.append(name, meta);
@@ -206,10 +205,10 @@ function formatLength(seconds: number | null): string {
     : `${minutes}:${rest}`;
 }
 
-/** Full details for a tooltip: title, artist, album, format and length. */
-function describe(info: TrackInfo): string {
+/** Details for a tooltip: title, artist (unless left out), album, format and length. */
+function describe(info: TrackInfo, { artist = true } = {}): string {
   const details = [
-    info.artist,
+    artist ? info.artist : null,
     info.album,
     info.extension.toUpperCase(),
     formatLength(info.durationSeconds),
