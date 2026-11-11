@@ -758,3 +758,120 @@ button:focus-visible {
 :root[data-zen="on"] .timer-run[data-timed]:not([data-reveal]) {
   cursor: none;
 }
+
+/* Manage presets and history (P13) */
+.preset-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.preset-actions {
+  display: flex;
+  gap: 0.1rem;
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+
+.preset-row:hover .preset-actions,
+.preset-row:focus-within .preset-actions {
+  opacity: 1;
+}
+
+.preset-action {
+  width: 2rem;
+  height: 2rem;
+}
+
+.preset-action[data-confirming],
+.history-clear[data-confirming] {
+  width: auto;
+  padding: 0 0.6rem;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-pill);
+  color: var(--color-danger);
+  font-size: 0.8rem;
+}
+
+.preset-row-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--color-danger);
+}
+
+.preset-row-error:empty {
+  display: none;
+}
+
+.preset-editor {
+  display: grid;
+  /* minmax(0, …) lets the columns shrink below the inputs' intrinsic width. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-accent);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.preset-row-editing {
+  display: block;
+}
+
+.preset-editor-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.preset-editor-name {
+  grid-column: 1 / -1;
+}
+
+.preset-editor-field input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.35rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-editor-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.preset-editor-actions button {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.85rem;
+}
+
+.preset-editor .preset-row-error {
+  grid-column: 1 / -1;
+}
+
+.history-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.history-clear {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}

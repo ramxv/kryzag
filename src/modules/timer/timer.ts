@@ -1,6 +1,11 @@
 import { isAppError } from "../../shared/types/app-error";
 import { renderPresetPicker } from "../presets/preset-picker";
-import { listPresets, savePreset } from "../presets/presets.api";
+import {
+  deletePreset,
+  listPresets,
+  savePreset,
+  updatePreset,
+} from "../presets/presets.api";
 import type { Preset } from "../presets/presets.types";
 import { discardSession, saveSession } from "../sessions/session.api";
 import { HISTORY_TEMPLATE, mountHistory } from "../history/history";
@@ -191,6 +196,7 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
 
   let presets: Preset[] = [];
   let selected: Preset | null = null;
+  let editingId: number | null = null;
   let current: StartTimerRequest | null = null;
   let setup: SetupController | null = null;
 
@@ -206,12 +212,60 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
     setup?.setSaveAllowed(current !== null && matching() === null);
   };
 
+  const errorMessage = (error: unknown, fallback: string): string =>
+    isAppError(error) ? error.message : fallback;
+
   const showPresets = (): void => {
-    renderPresetPicker(refs.presets, presets, selected?.id ?? null, (preset) => {
-      selected = preset;
-      setup?.fill(preset);
-      showPresets();
-    });
+    renderPresetPicker(
+      refs.presets,
+      presets,
+      { selectedId: selected?.id ?? null, editingId },
+      {
+        onPick: (preset) => {
+          selected = preset;
+          setup?.fill(preset);
+          showPresets();
+        },
+        onEdit: (preset) => {
+          editingId = preset.id;
+          showPresets();
+        },
+        onCancelEdit: () => {
+          editingId = null;
+          showPresets();
+        },
+        onSave: async (preset, values) => {
+          try {
+            const updated = await updatePreset(preset.id, values);
+            editingId = null;
+            // Keep the form in step when it was showing this preset.
+            if (selected?.id === preset.id) {
+              selected = updated;
+              setup?.fill(updated);
+            }
+            await loadPresets();
+            return null;
+          } catch (error: unknown) {
+            return errorMessage(error, "Could not save the preset.");
+          }
+        },
+        onDelete: async (preset) => {
+          try {
+            await deletePreset(preset.id);
+            if (selected?.id === preset.id) {
+              selected = null;
+            }
+            if (editingId === preset.id) {
+              editingId = null;
+            }
+            await loadPresets();
+            return null;
+          } catch (error: unknown) {
+            return errorMessage(error, "Could not delete the preset.");
+          }
+        },
+      },
+    );
   };
 
   const loadPresets = async (): Promise<void> => {

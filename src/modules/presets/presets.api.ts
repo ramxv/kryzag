@@ -16,3 +16,19 @@ export function savePreset(values: {
     breakSeconds: values.breakSeconds,
   });
 }
+
+export function updatePreset(
+  id: number,
+  values: { name: string; focusSeconds: number; breakSeconds: number },
+): Promise<Preset> {
+  return invokeCommand<Preset>("presets_update", {
+    id,
+    name: values.name,
+    focusSeconds: values.focusSeconds,
+    breakSeconds: values.breakSeconds,
+  });
+}
+
+export function deletePreset(id: number): Promise<void> {
+  return invokeCommand<void>("presets_delete", { id });
+}

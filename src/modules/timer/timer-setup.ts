@@ -16,7 +16,7 @@ export interface SetupController {
   setSaveAllowed(allowed: boolean): void;
 }
 
-type Validation =
+export type Validation =
   | { ok: true; request: StartTimerRequest }
   | { ok: false; message: string; fields: Field[] };
 
@@ -201,7 +201,7 @@ export function bindSetup(
 }
 
 /** Basic checks for instant feedback; Rust revalidates authoritatively. */
-function validate(
+export function validate(
   nameRaw: string,
   focusRaw: string,
   breakRaw: string,
@@ -282,7 +282,7 @@ function stepDuration(
   return Math.max(MINUTE, (Math.ceil(value / size) - 1) * size);
 }
 
-function formatDuration(total: number): string {
+export function formatDuration(total: number): string {
   const minutes = Math.floor(total / MINUTE);
   const seconds = total % MINUTE;
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;

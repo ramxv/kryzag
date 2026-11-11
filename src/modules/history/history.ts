@@ -1,5 +1,6 @@
 import { isAppError } from "../../shared/types/app-error";
-import { listSessions } from "./history.api";
+import { bindConfirm } from "../../shared/ui/confirm";
+import { clearHistory, listSessions } from "./history.api";
 import type { SessionSummary } from "./history.types";
 
 export const HISTORY_TEMPLATE = `
@@ -7,6 +8,9 @@ export const HISTORY_TEMPLATE = `
     <p class="sidebar-empty history-empty" hidden>No saved sessions yet. Sessions you save appear here.</p>
     <ol class="history-list"></ol>
     <p class="history-error" role="alert"></p>
+    <div class="history-actions" hidden>
+      <button type="button" class="history-clear">Clear history</button>
+    </div>
   </section>
 `;
 
@@ -20,23 +24,39 @@ export function mountHistory(section: HTMLElement): HistoryView {
   const list = query<HTMLOListElement>(section, ".history-list");
   const empty = query<HTMLElement>(section, ".history-empty");
   const error = query<HTMLElement>(section, ".history-error");
+  const actions = query<HTMLElement>(section, ".history-actions");
+  const clear = query<HTMLButtonElement>(section, ".history-clear");
 
-  return {
-    refresh: async (): Promise<void> => {
-      error.textContent = "";
-      try {
-        const sessions = await listSessions();
-        empty.hidden = sessions.length > 0;
-        list.replaceChildren(...sessions.map(row));
-      } catch (failure: unknown) {
-        list.replaceChildren();
-        empty.hidden = true;
+  const refresh = async (): Promise<void> => {
+    error.textContent = "";
+    try {
+      const sessions = await listSessions();
+      empty.hidden = sessions.length > 0;
+      actions.hidden = sessions.length === 0;
+      list.replaceChildren(...sessions.map(row));
+    } catch (failure: unknown) {
+      list.replaceChildren();
+      empty.hidden = true;
+      actions.hidden = true;
+      error.textContent = isAppError(failure)
+        ? failure.message
+        : "Could not load your history.";
+    }
+  };
+
+  // Clears every saved session after a confirming second click.
+  bindConfirm(clear, "Clear all sessions?", () => {
+    error.textContent = "";
+    clearHistory()
+      .then(refresh)
+      .catch((failure: unknown) => {
         error.textContent = isAppError(failure)
           ? failure.message
-          : "Could not load your history.";
-      }
-    },
-  };
+          : "Could not clear your history.";
+      });
+  });
+
+  return { refresh };
 }
 
 function row(session: SessionSummary): HTMLLIElement {
