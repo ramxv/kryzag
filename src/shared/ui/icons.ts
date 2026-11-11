@@ -1,5 +1,6 @@
 // Phosphor icons (https://phosphoricons.com), light weight, inlined as SVG so
 // they inherit `currentColor` and follow the active theme.
+import caretDown from "@phosphor-icons/core/assets/light/caret-down-light.svg?raw";
 import check from "@phosphor-icons/core/assets/light/check-light.svg?raw";
 import desktop from "@phosphor-icons/core/assets/light/desktop-light.svg?raw";
 import folderSimple from "@phosphor-icons/core/assets/light/folder-simple-light.svg?raw";
@@ -18,6 +19,7 @@ import sunHorizon from "@phosphor-icons/core/assets/light/sun-horizon-light.svg?
 import trash from "@phosphor-icons/core/assets/light/trash-light.svg?raw";
 
 const ICONS = {
+  caretDown,
   check,
   desktop,
   folderSimple,

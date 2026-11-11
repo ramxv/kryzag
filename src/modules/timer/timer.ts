@@ -14,7 +14,9 @@ import { icon } from "../../shared/ui/icons";
 import { bindTabs } from "../../shared/ui/tabs";
 import {
   SETTINGS_TEMPLATE,
+  applyFont,
   applyTheme,
+  bindFontPicker,
   bindSettings,
   bindThemePicker,
   bindZenMode,
@@ -153,6 +155,7 @@ interface Refs {
   tabs: HTMLElement;
   settings: HTMLElement;
   themePicker: HTMLElement;
+  fontPicker: HTMLElement;
   zenToggle: HTMLButtonElement;
   presets: HTMLElement;
   run: HTMLElement;
@@ -172,6 +175,7 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
 
   const preferences = await loadPreferences();
   applyTheme(preferences.theme);
+  applyFont(preferences.font);
   const showError = (message: string): void => {
     refs.error.textContent = message;
   };
@@ -179,6 +183,7 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
   bindSidebarToggle(refs.shell, refs.sidebarToggle, LEFT_SIDEBAR);
   bindSidebarToggle(refs.shell, refs.musicToggle, MUSIC_SIDEBAR);
   bindThemePicker(refs.themePicker, preferences.theme, showError);
+  bindFontPicker(refs.fontPicker, preferences.font, showError);
   bindZenMode(refs.run, refs.zenToggle, preferences.zenMode, showError);
   await mountMusic(root, showError);
 
@@ -488,6 +493,7 @@ function collectRefs(root: HTMLElement): Refs {
     tabs: ref("tabs"),
     settings: ref("settings"),
     themePicker: ref("themePicker"),
+    fontPicker: ref("fontPicker"),
     zenToggle: ref<HTMLButtonElement>("zenToggle"),
     presets: ref("presets"),
     run: ref("run"),

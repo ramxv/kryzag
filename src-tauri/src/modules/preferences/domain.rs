@@ -1,4 +1,4 @@
-//! Typed preferences (`docs/domain.md` §0): theme and Zen mode.
+//! Typed preferences (`docs/domain.md` §0): theme, font and Zen mode.
 
 use serde::Serialize;
 
@@ -40,10 +40,59 @@ impl ThemeChoice {
     }
 }
 
+/// The app's typeface. `System` uses the OS font; the others are bundled with
+/// the app so they look the same everywhere and work offline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum FontChoice {
+    #[default]
+    System,
+    Inter,
+    Atkinson,
+    Nunito,
+    Literata,
+    Mono,
+}
+
+impl FontChoice {
+    pub const ALL: [Self; 6] = [
+        Self::System,
+        Self::Inter,
+        Self::Atkinson,
+        Self::Nunito,
+        Self::Literata,
+        Self::Mono,
+    ];
+
+    pub fn parse(text: &str) -> Result<Self, AppError> {
+        Self::ALL
+            .into_iter()
+            .find(|choice| choice.as_str() == text)
+            .ok_or_else(|| {
+                AppError::validation(
+                    "preferences.invalid_font",
+                    "Choose one of the listed fonts.",
+                )
+            })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Inter => "inter",
+            Self::Atkinson => "atkinson",
+            Self::Nunito => "nunito",
+            Self::Literata => "literata",
+            Self::Mono => "mono",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     pub theme: ThemeChoice,
+    pub font: FontChoice,
     pub zen_mode: bool,
 }
 
@@ -72,17 +121,37 @@ mod tests {
     }
 
     #[test]
+    fn parses_every_font_and_round_trips_text() {
+        for font in FontChoice::ALL {
+            assert_eq!(FontChoice::parse(font.as_str()).unwrap(), font);
+            assert_eq!(
+                serde_json::to_value(font).unwrap(),
+                serde_json::json!(font.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_font_rejected() {
+        for text in ["", "Inter", "comic-sans", "jetbrains"] {
+            let error = FontChoice::parse(text).unwrap_err();
+            assert_eq!(error.code(), "preferences.invalid_font", "input {text:?}");
+        }
+    }
+
+    #[test]
     fn defaults_follow_system_without_zen() {
         assert_eq!(
             Preferences::default(),
             Preferences {
                 theme: ThemeChoice::System,
+                font: FontChoice::System,
                 zen_mode: false
             }
         );
         assert_eq!(
             serde_json::to_value(Preferences::default()).unwrap(),
-            serde_json::json!({ "theme": "system", "zenMode": false })
+            serde_json::json!({ "theme": "system", "font": "system", "zenMode": false })
         );
     }
 }

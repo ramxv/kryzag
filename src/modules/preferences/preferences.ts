@@ -1,10 +1,16 @@
 import { isAppError } from "../../shared/types/app-error";
 import { icon, type IconName } from "../../shared/ui/icons";
-import { getPreferences, setTheme, setZenMode } from "./preferences.api";
-import type { Preferences, ThemeChoice } from "./preferences.types";
+// Bundled fonts (variable weight), so they work offline and match on every OS.
+import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
+import "@fontsource-variable/literata/wght.css";
+import "@fontsource-variable/nunito/wght.css";
+import { getPreferences, setFont, setTheme, setZenMode } from "./preferences.api";
+import type { FontChoice, Preferences, ThemeChoice } from "./preferences.types";
 import { setWindowFullscreen } from "./window.api";
 
-const DEFAULTS: Preferences = { theme: "system", zenMode: false };
+const DEFAULTS: Preferences = { theme: "system", font: "system", zenMode: false };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 /** How long revealed controls stay visible in Zen mode after activity. */
 const REVEAL_MS = 3000;
@@ -16,10 +22,27 @@ const THEMES: { value: ThemeChoice; label: string; hint: string; icon: IconName 
   { value: "eos", label: "Eos", hint: "Soft dawn", icon: "sunHorizon" },
 ];
 
+/**
+ * One collapsible settings section: a header row showing the current choice,
+ * which expands `body` (a radio group). Only one section is open at a time.
+ */
+function settingsSection(id: string, label: string, body: string): string {
+  return `
+    <section class="settings-section" data-section="${id}">
+      <button type="button" class="settings-section-toggle" aria-expanded="false"
+        aria-controls="settings-${id}">
+        <span class="settings-section-label">${label}</span>
+        <span class="settings-section-value" data-section-value></span>
+        ${icon("caretDown", "settings-section-caret")}
+      </button>
+      <div class="settings-section-body" id="settings-${id}" hidden>${body}</div>
+    </section>`;
+}
+
 /** Theme choices as a radio group: native arrow-key navigation, one tab stop. */
 const THEME_PICKER_TEMPLATE = `
   <fieldset class="theme-picker" data-ref="themePicker">
-    <legend class="settings-label">Theme</legend>
+    <legend class="visually-hidden">Theme</legend>
     ${THEMES.map(
       (theme) => `
       <label class="theme-option">
@@ -35,24 +58,102 @@ const THEME_PICKER_TEMPLATE = `
   </fieldset>
 `;
 
-/** A gear button that opens a small settings popover holding the theme picker. */
+/** Each font's name is shown in that font, as a preview (see styles.css). */
+const FONTS: { value: FontChoice; label: string; hint: string }[] = [
+  { value: "system", label: "System", hint: "Your OS font" },
+  { value: "inter", label: "Inter", hint: "Clean and neutral" },
+  { value: "atkinson", label: "Atkinson", hint: "Easy to read" },
+  { value: "nunito", label: "Nunito", hint: "Soft and rounded" },
+  { value: "literata", label: "Literata", hint: "Bookish serif" },
+  { value: "mono", label: "JetBrains Mono", hint: "Monospace" },
+];
+
+const FONT_PICKER_TEMPLATE = `
+  <fieldset class="theme-picker font-picker" data-ref="fontPicker">
+    <legend class="visually-hidden">Font</legend>
+    ${FONTS.map(
+      (font) => `
+      <label class="theme-option font-option" data-font-option="${font.value}">
+        <input type="radio" name="font" value="${font.value}" class="visually-hidden" />
+        <span class="font-option-sample" aria-hidden="true">Aa</span>
+        <span class="theme-option-text">
+          <span class="theme-option-label">${font.label}</span>
+          <span class="theme-option-hint">${font.hint}</span>
+        </span>
+        ${icon("check", "theme-option-check")}
+      </label>`,
+    ).join("")}
+  </fieldset>
+`;
+
+/** A gear button that opens a small settings popover: theme, then font. */
 export const SETTINGS_TEMPLATE = `
   <div class="settings" data-ref="settings">
     <button type="button" class="icon-button settings-toggle" aria-label="Settings" title="Settings"
       aria-expanded="false" aria-controls="settings-panel">${icon("gearSix")}</button>
     <div class="settings-panel" id="settings-panel" role="group" aria-label="Settings" hidden>
-      ${THEME_PICKER_TEMPLATE}
+      ${settingsSection("theme", "Theme", THEME_PICKER_TEMPLATE)}
+      ${settingsSection("font", "Font", FONT_PICKER_TEMPLATE)}
     </div>
   </div>
 `;
 
-/** Opens and closes the settings popover; Escape or a click outside closes it. */
+/**
+ * Opens and closes the settings popover; Escape or a click outside closes it.
+ * Inside, the sections work as an accordion and their headers show the
+ * current choice.
+ */
 export function bindSettings(container: HTMLElement): void {
   const toggle = container.querySelector<HTMLButtonElement>(".settings-toggle");
   const panel = container.querySelector<HTMLElement>(".settings-panel");
   if (!toggle || !panel) {
     throw new Error("Settings toggle or panel not found");
   }
+
+  const sections = Array.from(panel.querySelectorAll<HTMLElement>(".settings-section"));
+  const parts = (section: HTMLElement) => ({
+    header: section.querySelector<HTMLButtonElement>(".settings-section-toggle"),
+    body: section.querySelector<HTMLElement>(".settings-section-body"),
+    value: section.querySelector<HTMLElement>("[data-section-value]"),
+  });
+
+  /** Opens `target` and closes the others; `null` closes them all. */
+  const expand = (target: HTMLElement | null): void => {
+    for (const section of sections) {
+      const { header, body } = parts(section);
+      const open = section === target;
+      header?.setAttribute("aria-expanded", String(open));
+      if (body) {
+        body.hidden = !open;
+      }
+    }
+  };
+
+  /** Shows each section's checked option label in its header. */
+  const showValues = (): void => {
+    for (const section of sections) {
+      const { value } = parts(section);
+      const checked = section.querySelector<HTMLInputElement>("input:checked");
+      const label = checked
+        ?.closest(".theme-option")
+        ?.querySelector(".theme-option-label")?.textContent;
+      if (value) {
+        value.textContent = label ?? "";
+      }
+    }
+  };
+
+  for (const section of sections) {
+    const { header, body } = parts(section);
+    header?.addEventListener("click", () => {
+      const opening = Boolean(body?.hidden);
+      expand(opening ? section : null);
+      if (opening) {
+        body?.querySelector<HTMLInputElement>("input:checked, input")?.focus();
+      }
+    });
+  }
+  panel.addEventListener("change", showValues);
 
   const setOpen = (open: boolean): void => {
     panel.hidden = !open;
@@ -61,11 +162,13 @@ export function bindSettings(container: HTMLElement): void {
 
   toggle.addEventListener("click", () => {
     const opening = Boolean(panel.hidden);
+    if (opening) {
+      showValues();
+      expand(null);
+    }
     setOpen(opening);
     if (opening) {
-      panel
-        .querySelector<HTMLInputElement>("input:checked, input")
-        ?.focus();
+      sections[0]?.querySelector<HTMLButtonElement>(".settings-section-toggle")?.focus();
     }
   });
   container.addEventListener("keydown", (event) => {
@@ -109,33 +212,77 @@ window.matchMedia(DARK_QUERY).addEventListener("change", () => {
   }
 });
 
+/** Applies a font choice to <html data-font>; styles.css maps it to a stack. */
+export function applyFont(choice: FontChoice): void {
+  document.documentElement.dataset.font = choice;
+}
+
 /** Wires the theme radio group: changes apply immediately and are saved. */
 export function bindThemePicker(
   picker: HTMLElement,
   initial: ThemeChoice,
   onError: (message: string) => void,
 ): void {
+  bindChoicePicker(picker, "theme", initial, {
+    current: () => document.documentElement.dataset.themeChoice as ThemeChoice,
+    apply: applyTheme,
+    save: setTheme,
+    failure: "Could not save the theme.",
+    onError,
+  });
+}
+
+/** Wires the font radio group: changes apply immediately and are saved. */
+export function bindFontPicker(
+  picker: HTMLElement,
+  initial: FontChoice,
+  onError: (message: string) => void,
+): void {
+  bindChoicePicker(picker, "font", initial, {
+    current: () => document.documentElement.dataset.font as FontChoice,
+    apply: applyFont,
+    save: setFont,
+    failure: "Could not save the font.",
+    onError,
+  });
+}
+
+interface ChoiceHandlers<T extends string> {
+  current(): T;
+  apply(choice: T): void;
+  save(choice: T): Promise<unknown>;
+  /** Shown when saving fails and there's no specific error message. */
+  failure: string;
+  onError(message: string): void;
+}
+
+/** A radio group whose choice applies at once and reverts if saving fails. */
+function bindChoicePicker<T extends string>(
+  picker: HTMLElement,
+  name: string,
+  initial: T,
+  { current, apply, save, failure, onError }: ChoiceHandlers<T>,
+): void {
   const radios = Array.from(
-    picker.querySelectorAll<HTMLInputElement>('input[name="theme"]'),
+    picker.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`),
   );
   if (radios.length === 0) {
-    throw new Error("Theme picker radios not found");
+    throw new Error(`${name} picker radios not found`);
   }
-  const check = (choice: ThemeChoice): void => {
+  const check = (choice: T): void => {
     for (const radio of radios) {
       radio.checked = radio.value === choice;
     }
   };
   check(initial);
   picker.addEventListener("change", (event) => {
-    const radio = event.target as HTMLInputElement;
-    const choice = radio.value as ThemeChoice;
-    const previous = document.documentElement.dataset.themeChoice as ThemeChoice;
-    applyTheme(choice);
-    setTheme(choice).catch((error: unknown) => {
-      applyTheme(previous);
+    const choice = (event.target as HTMLInputElement).value as T;
+    const previous = current();
+    apply(choice);
+    save(choice).catch((error: unknown) => {
+      apply(previous);
       check(previous);
-      onError(isAppError(error) ? error.message : "Could not save the theme.");
+      onError(isAppError(error) ? error.message : failure);
     });
   });
 }

@@ -59,6 +59,7 @@ pub fn run() {
             history::history_clear,
             preferences::preferences_get,
             preferences::preferences_set_theme,
+            preferences::preferences_set_font,
             preferences::preferences_set_zen_mode,
             music::music_get,
             music::music_choose_folder,

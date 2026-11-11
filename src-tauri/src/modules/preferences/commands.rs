@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use super::domain::{Preferences, ThemeChoice};
+use super::domain::{FontChoice, Preferences, ThemeChoice};
 use super::repository;
 use crate::infrastructure::database::Database;
 use crate::shared::error::AppError;
@@ -22,6 +22,18 @@ pub fn preferences_set_theme(
     let theme = ThemeChoice::parse(&theme)?;
     let connection = database.connection()?;
     repository::save_theme(&connection, theme)?;
+    repository::load(&connection)
+}
+
+/// `font` is validated here, like `theme`.
+#[tauri::command]
+pub fn preferences_set_font(
+    database: State<'_, Database>,
+    font: String,
+) -> Result<Preferences, AppError> {
+    let font = FontChoice::parse(&font)?;
+    let connection = database.connection()?;
+    repository::save_font(&connection, font)?;
     repository::load(&connection)
 }
 

@@ -68,9 +68,18 @@
   --radius-pill: 999px;
   --ease: 160ms ease;
 
-  font-family:
+  /* Font stacks; <html data-font> picks one (set in Settings). */
+  --font-system:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Cantarell,
     "Helvetica Neue", Arial, sans-serif;
+  --font-inter: "Inter Variable", var(--font-system);
+  --font-atkinson: "Atkinson Hyperlegible Next Variable", var(--font-system);
+  --font-nunito: "Nunito Variable", var(--font-system);
+  --font-literata: "Literata Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-ui: var(--font-system);
+
+  font-family: var(--font-ui);
   font-size: 16px;
   line-height: 1.5;
   font-weight: 400;
@@ -668,14 +677,6 @@ button:focus-visible {
   border: none;
 }
 
-.settings-label {
-  padding: 0.35rem 0.6rem 0.4rem;
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 .theme-option {
   display: flex;
   align-items: center;
@@ -729,6 +730,84 @@ button:focus-visible {
   visibility: visible;
   color: var(--color-text);
 }
+
+/* Fonts (Settings). Each option previews its own font. */
+:root[data-font="inter"] { --font-ui: var(--font-inter); }
+:root[data-font="atkinson"] { --font-ui: var(--font-atkinson); }
+:root[data-font="nunito"] { --font-ui: var(--font-nunito); }
+:root[data-font="literata"] { --font-ui: var(--font-literata); }
+:root[data-font="mono"] { --font-ui: var(--font-mono); }
+
+.settings-panel {
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+}
+
+/* Settings sections: an accordion whose headers show the current choice. */
+.settings-section + .settings-section {
+  margin-top: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.6rem;
+  border: none;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.settings-section-toggle:hover {
+  background: var(--color-bg);
+}
+
+.settings-section-label {
+  flex: 1;
+  font-size: 0.9rem;
+}
+
+.settings-section-value {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.settings-section-caret {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--color-muted);
+  transition: transform var(--ease);
+}
+
+.settings-section-toggle[aria-expanded="true"] .settings-section-caret {
+  transform: rotate(180deg);
+}
+
+.settings-section-body {
+  padding-bottom: 0.25rem;
+}
+
+.font-option-sample {
+  flex: none;
+  width: 1.25rem;
+  color: var(--color-muted);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.font-option:has(input:checked) .font-option-sample {
+  color: var(--color-text);
+}
+
+.font-option[data-font-option="system"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-system); }
+.font-option[data-font-option="inter"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-inter); }
+.font-option[data-font-option="atkinson"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-atkinson); }
+.font-option[data-font-option="nunito"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-nunito); }
+.font-option[data-font-option="literata"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-literata); }
+.font-option[data-font-option="mono"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-mono); }
 
 /* Narrow windows: the sidebar drops below the form. */
 @media (max-width: 760px) {

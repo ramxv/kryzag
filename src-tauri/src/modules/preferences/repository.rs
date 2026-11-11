@@ -2,11 +2,12 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::domain::{Preferences, ThemeChoice};
+use super::domain::{FontChoice, Preferences, ThemeChoice};
 use crate::shared::error::AppError;
 
 const THEME_KEY: &str = "theme";
 const ZEN_MODE_KEY: &str = "zen_mode";
+const FONT_KEY: &str = "font";
 
 /// Reads all preferences. Missing values use the defaults; an unreadable
 /// stored value is logged and replaced by its default.
@@ -19,6 +20,13 @@ pub fn load(connection: &Connection) -> Result<Preferences, AppError> {
             defaults.theme
         }),
     };
+    let font = match read(connection, FONT_KEY)? {
+        None => defaults.font,
+        Some(text) => FontChoice::parse(&text).unwrap_or_else(|_| {
+            log::error!("unknown stored font {text:?}; using the default");
+            defaults.font
+        }),
+    };
     let zen_mode = match read(connection, ZEN_MODE_KEY)?.as_deref() {
         None => defaults.zen_mode,
         Some("true") => true,
@@ -28,11 +36,19 @@ pub fn load(connection: &Connection) -> Result<Preferences, AppError> {
             defaults.zen_mode
         }
     };
-    Ok(Preferences { theme, zen_mode })
+    Ok(Preferences {
+        theme,
+        font,
+        zen_mode,
+    })
 }
 
 pub fn save_theme(connection: &Connection, theme: ThemeChoice) -> Result<(), AppError> {
     write(connection, THEME_KEY, theme.as_str())
+}
+
+pub fn save_font(connection: &Connection, font: FontChoice) -> Result<(), AppError> {
+    write(connection, FONT_KEY, font.as_str())
 }
 
 pub fn save_zen_mode(connection: &Connection, enabled: bool) -> Result<(), AppError> {
@@ -91,6 +107,16 @@ mod tests {
     }
 
     #[test]
+    fn font_round_trip() {
+        let connection = open_in_memory();
+
+        for font in FontChoice::ALL {
+            save_font(&connection, font).unwrap();
+            assert_eq!(load(&connection).unwrap().font, font);
+        }
+    }
+
+    #[test]
     fn zen_mode_round_trip() {
         let connection = open_in_memory();
 
@@ -105,7 +131,7 @@ mod tests {
         let connection = open_in_memory();
         connection
             .execute(
-                "INSERT INTO preferences (key, value) VALUES ('theme', 'neon'), ('zen_mode', 'maybe')",
+                "INSERT INTO preferences (key, value) VALUES ('theme', 'neon'), ('font', 'papyrus'), ('zen_mode', 'maybe')",
                 [],
             )
             .unwrap();
@@ -117,6 +143,7 @@ mod tests {
     fn saving_one_preference_keeps_the_other() {
         let connection = open_in_memory();
         save_zen_mode(&connection, true).unwrap();
+        save_font(&connection, FontChoice::Literata).unwrap();
 
         save_theme(&connection, ThemeChoice::Eos).unwrap();
 
@@ -124,6 +151,7 @@ mod tests {
             load(&connection).unwrap(),
             Preferences {
                 theme: ThemeChoice::Eos,
+                font: FontChoice::Literata,
                 zen_mode: true
             }
         );
