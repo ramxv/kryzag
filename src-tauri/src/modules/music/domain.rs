@@ -24,6 +24,14 @@ pub fn is_track(path: &Path) -> bool {
         })
 }
 
+/// Whether a changed path in the music folder can change its track list:
+/// a track, or something without an extension (a subfolder, or a folder that
+/// was removed). Cover images, playlists and download temp files such as
+/// `song.mp3.part` don't.
+pub fn affects_library(path: &Path) -> bool {
+    is_track(path) || path.extension().is_none()
+}
+
 /// The name shown for a track: its file name without the extension.
 pub fn track_title(path: &Path) -> String {
     path.file_stem()
@@ -167,6 +175,30 @@ impl Playlist {
         }
     }
 
+    /// The same playlist with a new set of tracks (the folder changed), in a
+    /// new shuffled order. The current track stays current so playback isn't
+    /// interrupted. If it was removed, the next `advance` starts the new order
+    /// from its first track.
+    pub fn with_tracks(&self, tracks: Vec<PathBuf>, seed: u64) -> Self {
+        let current = self.current().map(Path::to_path_buf);
+        let mut playlist = Self::new(tracks, seed);
+        let Some(current) = current else {
+            return playlist;
+        };
+        match playlist.tracks.iter().position(|track| *track == current) {
+            Some(index) => {
+                let at = playlist
+                    .order
+                    .iter()
+                    .position(|&entry| entry == index)
+                    .expect("the order is a permutation of the tracks");
+                playlist.order.swap(0, at);
+            }
+            None => playlist.position = playlist.order.len().saturating_sub(1),
+        }
+        playlist
+    }
+
     /// Moves to the next track, wrapping around to the first after the last.
     pub fn advance(&mut self) {
         if !self.order.is_empty() {
@@ -269,6 +301,14 @@ mod tests {
     }
 
     #[test]
+    fn library_changes_are_tracks_and_folders() {
+        assert!(affects_library(Path::new("/music/new.mp3")));
+        assert!(affects_library(Path::new("/music/Album")));
+        assert!(!affects_library(Path::new("/music/cover.jpg")));
+        assert!(!affects_library(Path::new("/music/new.mp3.part")));
+    }
+
+    #[test]
     fn title_drops_folder_and_extension() {
         assert_eq!(
             track_title(Path::new("/music/Rain Sounds.mp3")),
@@ -337,6 +377,47 @@ mod tests {
         playlist.advance();
         assert!(playlist.is_empty());
         assert_eq!(playlist.current(), None);
+    }
+
+    #[test]
+    fn new_tracks_keep_the_current_one_playing() {
+        let mut playlist = Playlist::new(paths(&["a.mp3", "b.mp3", "c.mp3"]), 5);
+        playlist.advance();
+        let current = playlist.current().unwrap().to_path_buf();
+
+        let mut updated = playlist.with_tracks(paths(&["a.mp3", "b.mp3", "c.mp3", "d.mp3"]), 9);
+
+        assert_eq!(updated.current(), Some(current.as_path()));
+        let mut seen = vec![current];
+        for _ in 0..3 {
+            updated.advance();
+            seen.push(updated.current().unwrap().to_path_buf());
+        }
+        seen.sort();
+        assert_eq!(seen, paths(&["a.mp3", "b.mp3", "c.mp3", "d.mp3"]));
+    }
+
+    #[test]
+    fn removing_the_current_track_continues_with_the_new_order() {
+        let playlist = Playlist::new(paths(&["a.mp3", "b.mp3"]), 5);
+        let removed = playlist.current().unwrap().to_path_buf();
+        let remaining: Vec<PathBuf> = paths(&["a.mp3", "b.mp3", "c.mp3"])
+            .into_iter()
+            .filter(|track| *track != removed)
+            .collect();
+
+        let mut updated = playlist.with_tracks(remaining.clone(), 9);
+        updated.advance();
+
+        let first = Playlist::new(remaining, 9).current().unwrap().to_path_buf();
+        assert_eq!(updated.current(), Some(first.as_path()));
+    }
+
+    #[test]
+    fn tracks_added_to_an_empty_playlist_start_from_the_first() {
+        let empty = Playlist::new(Vec::new(), 1);
+        let updated = empty.with_tracks(paths(&["a.mp3"]), 2);
+        assert_eq!(updated.current(), Some(Path::new("a.mp3")));
     }
 
     #[test]

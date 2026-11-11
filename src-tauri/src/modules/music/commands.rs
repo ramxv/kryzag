@@ -1,16 +1,18 @@
 //! Tauri entry points for focus music, plus its startup and timer follower.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
-use super::domain::plays_during;
+use super::domain::{affects_library, plays_during};
 use super::repository;
 use super::service::{Music, MusicView};
 use crate::infrastructure::database::Database;
+use crate::infrastructure::folder_watcher::{self, FolderWatcher};
 use crate::infrastructure::music_player::MusicPlayer;
 use crate::modules::timer::commands::SharedTimer;
 use crate::shared::error::AppError;
@@ -18,6 +20,11 @@ use crate::shared::error::AppError;
 /// Emitted with a `MusicView` when the track changes or playback starts or
 /// stops.
 pub const STATE_EVENT: &str = "music://state";
+
+/// The watcher on the current music folder, replaced when the user picks
+/// another one.
+#[derive(Default)]
+pub struct MusicWatch(Mutex<Option<FolderWatcher>>);
 
 /// How often music checks the timer.
 const FOLLOW_INTERVAL: Duration = Duration::from_millis(250);
@@ -39,20 +46,56 @@ pub fn setup(app: &AppHandle) -> Result<(), AppError> {
         }
     }));
     app.manage(Music::new(settings, player));
+    app.manage(MusicWatch::default());
 
     // Scanning reads every track's tags, so it runs off the startup path and
     // announces the result when done.
     if let Some(folder) = folder {
         let app = app.clone();
-        thread::spawn(
-            move || match app.state::<Music>().load_folder(Path::new(&folder)) {
-                Ok(view) => emit(&app, &view),
+        thread::spawn(move || {
+            let folder = Path::new(&folder);
+            match app.state::<Music>().load_folder(folder) {
+                Ok(view) => {
+                    emit(&app, &view);
+                    watch_folder(&app, folder);
+                }
                 Err(error) => log::error!("could not load the music folder: {error}"),
-            },
-        );
+            }
+        });
     }
     spawn_follower(app.clone());
     Ok(())
+}
+
+/// Rescans the folder whenever tracks or subfolders in it change, so new
+/// music shows up without restarting or picking the folder again. If the
+/// watch can't start (for example, the inotify watch limit is reached), the
+/// folder still works; it just isn't refreshed automatically.
+fn watch_folder(app: &AppHandle, folder: &Path) {
+    let handle = app.clone();
+    let watcher = folder_watcher::watch(folder, move |paths| {
+        let changed: Vec<PathBuf> = paths
+            .into_iter()
+            .filter(|path| affects_library(path))
+            .collect();
+        if changed.is_empty() {
+            return;
+        }
+        match handle.state::<Music>().refresh(&changed) {
+            Ok(Some(view)) => emit(&handle, &view),
+            Ok(None) => {}
+            Err(error) => log::error!("could not refresh the music folder: {error}"),
+        }
+    })
+    .inspect_err(|error| {
+        log::error!("could not watch music folder {}: {error}", folder.display());
+    })
+    .ok();
+    match app.state::<MusicWatch>().0.lock() {
+        // Replacing the old watcher drops it, which stops it.
+        Ok(mut current) => *current = watcher,
+        Err(error) => log::error!("could not store the music folder watcher: {error}"),
+    }
 }
 
 fn emit(app: &AppHandle, view: &MusicView) {
@@ -98,7 +141,9 @@ pub async fn music_choose_folder(
     };
     let folder: PathBuf = picked.into_path().map_err(AppError::internal)?;
     repository::save_folder(&*database.connection()?, &folder.to_string_lossy())?;
-    music.load_folder(&folder)
+    let view = music.load_folder(&folder)?;
+    watch_folder(&app, &folder);
+    Ok(view)
 }
 
 #[tauri::command]

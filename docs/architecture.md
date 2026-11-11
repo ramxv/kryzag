@@ -181,7 +181,7 @@ Rust owns timekeeping, state transitions, validation, persistence, and native de
 | **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
 | **History** | Read recorded session outcomes (saved study sessions and their intervals) and expose them for browsing. |
 | **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
-| **Music** | Focus music from a local folder: scanning, a shuffled looping playlist, and following the timer (plays only during a running focus). Settings live in `preferences`; playback is the `music_player` adapter. |
+| **Music** | Focus music from a local folder: scanning, a shuffled looping playlist, and following the timer (plays only during a running focus). The folder is watched (`folder_watcher` adapter) and rescanned when tracks are added, removed or renamed, without interrupting the playing track. Settings live in `preferences`; playback is the `music_player` adapter. |
 
 ### Boundaries and Dependencies
 

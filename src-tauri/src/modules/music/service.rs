@@ -1,5 +1,6 @@
 //! Music state shared by the commands, the player and the timer follower.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -30,7 +31,7 @@ pub struct MusicView {
 }
 
 /// A track in the loaded folder.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Track {
     pub path: PathBuf,
     pub info: TrackInfo,
@@ -150,6 +151,38 @@ impl Music {
         self.player.send(PlayerCommand::Next);
     }
 
+    /// Rescans the folder after it changed on disk (`changed` lists the paths
+    /// the watcher reported). Tags already read are reused except for changed
+    /// files. The playing track keeps playing. Returns the new view, or `None`
+    /// when the track list is the same.
+    pub fn refresh(&self, changed: &[PathBuf]) -> Result<Option<MusicView>, AppError> {
+        let (folder, old) = {
+            let status = self.lock()?;
+            match &status.settings.folder {
+                Some(folder) => (folder.clone(), status.tracks.clone()),
+                None => return Ok(None),
+            }
+        };
+        let paths = library::scan(Path::new(&folder));
+        let tracks = merge_tracks(&paths, &old, changed, library::read_info);
+
+        let mut status = self.lock()?;
+        // The user picked another folder while this one was being scanned.
+        if status.settings.folder.as_deref() != Some(folder.as_str()) || status.tracks == tracks {
+            return Ok(None);
+        }
+        let current = status
+            .current
+            .and_then(|index| status.tracks.get(index))
+            .map(|track| track.path.clone());
+        status.current =
+            current.and_then(|current| tracks.iter().position(|track| track.path == current));
+        status.tracks = tracks;
+        self.player.send(PlayerCommand::Update(paths, seed()));
+        self.resync(&mut status);
+        Ok(Some(status.view()))
+    }
+
     /// Jumps to the track at `index` in `MusicView::tracks` and switches music
     /// on, so picking a track while paused plays it during focus.
     pub fn select(&self, index: usize) -> Result<MusicView, AppError> {
@@ -200,6 +233,30 @@ impl Music {
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, MusicStatus>, AppError> {
         self.status.lock().map_err(AppError::internal)
     }
+}
+
+/// The tracks for `paths`, reusing what is known about unchanged files and
+/// reading the rest with `read`.
+fn merge_tracks(
+    paths: &[PathBuf],
+    old: &[Track],
+    changed: &[PathBuf],
+    read: impl Fn(&Path) -> TrackInfo,
+) -> Vec<Track> {
+    let known: HashMap<&Path, &TrackInfo> = old
+        .iter()
+        .map(|track| (track.path.as_path(), &track.info))
+        .collect();
+    paths
+        .iter()
+        .map(|path| {
+            let info = match known.get(path.as_path()) {
+                Some(info) if !changed.contains(path) => (*info).clone(),
+                _ => read(path),
+            };
+            Track::new(path.clone(), info)
+        })
+        .collect()
 }
 
 /// A different shuffle each time a folder is loaded.
@@ -283,6 +340,37 @@ mod tests {
             Some("b")
         );
         assert_eq!(view.track.map(|track| track.extension), Some("mp3".into()));
+    }
+
+    fn info(title: &str) -> TrackInfo {
+        TrackInfo {
+            title: title.into(),
+            artist: None,
+            album: None,
+            extension: "mp3".into(),
+            duration_seconds: None,
+        }
+    }
+
+    #[test]
+    fn merge_reuses_known_tags_and_reads_new_or_changed_files() {
+        let old = vec![
+            Track::new("a.mp3".into(), info("A (known)")),
+            Track::new("b.mp3".into(), info("B (known)")),
+            Track::new("gone.mp3".into(), info("Gone")),
+        ];
+        let paths: Vec<PathBuf> = vec!["a.mp3".into(), "b.mp3".into(), "new.mp3".into()];
+        let changed: Vec<PathBuf> = vec!["b.mp3".into(), "new.mp3".into()];
+
+        let tracks = merge_tracks(&paths, &old, &changed, |path| {
+            info(&format!("{} (read)", path.display()))
+        });
+
+        let titles: Vec<&str> = tracks
+            .iter()
+            .map(|track| track.info.title.as_str())
+            .collect();
+        assert_eq!(titles, ["A (known)", "b.mp3 (read)", "new.mp3 (read)"]);
     }
 
     #[test]

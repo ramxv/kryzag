@@ -5,7 +5,7 @@
 use std::error::Error;
 use std::fs::File;
 use std::io::BufReader;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::Duration;
@@ -23,6 +23,9 @@ pub enum PlayerCommand {
     Play,
     Pause,
     Next,
+    /// The folder changed: swap in its new tracks without interrupting the
+    /// track that is playing (see `Playlist::with_tracks`).
+    Update(Vec<PathBuf>, u64),
     /// Jumps to a track by its index in the loaded playlist.
     Select(usize),
     /// Player gain, 0.0–1.0.
@@ -106,6 +109,9 @@ impl Player {
                 self.clear();
                 self.playlist.advance();
                 self.announce();
+            }
+            PlayerCommand::Update(tracks, seed) => {
+                self.playlist = self.playlist.with_tracks(tracks, seed);
             }
             PlayerCommand::Select(track) => {
                 if self.playlist.select(track) {
