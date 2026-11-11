@@ -9,6 +9,7 @@ import {
 import type { Preset } from "../presets/presets.types";
 import { discardSession, saveSession } from "../sessions/session.api";
 import { HISTORY_TEMPLATE, mountHistory } from "../history/history";
+import { MUSIC_PANEL_TEMPLATE, mountMusic } from "../music/music";
 import { icon } from "../../shared/ui/icons";
 import { bindTabs } from "../../shared/ui/tabs";
 import {
@@ -130,6 +131,11 @@ const TEMPLATE = `
       <p class="timer-error" data-ref="error" role="alert"></p>
       <p class="timer-notice" data-ref="notice" aria-live="polite"></p>
     </section>
+    <button type="button" class="icon-button sidebar-toggle sidebar-toggle-right" data-ref="musicToggle"
+      aria-controls="music-sidebar" aria-expanded="true">${icon("musicNotes")}</button>
+    <aside class="sidebar sidebar-right" id="music-sidebar" aria-label="Music">
+      ${MUSIC_PANEL_TEMPLATE}
+    </aside>
   </div>
 `;
 
@@ -143,6 +149,7 @@ interface Refs {
   shell: HTMLElement;
   sidebar: HTMLElement;
   sidebarToggle: HTMLButtonElement;
+  musicToggle: HTMLButtonElement;
   tabs: HTMLElement;
   settings: HTMLElement;
   themePicker: HTMLElement;
@@ -169,9 +176,11 @@ export async function mountTimer(root: HTMLElement): Promise<void> {
     refs.error.textContent = message;
   };
   bindSettings(refs.settings);
-  bindSidebarToggle(refs.shell, refs.sidebarToggle);
+  bindSidebarToggle(refs.shell, refs.sidebarToggle, LEFT_SIDEBAR);
+  bindSidebarToggle(refs.shell, refs.musicToggle, MUSIC_SIDEBAR);
   bindThemePicker(refs.themePicker, preferences.theme, showError);
   bindZenMode(refs.run, refs.zenToggle, preferences.zenMode, showError);
+  await mountMusic(root, showError);
 
   let latest: TimerSnapshot | null = null;
   let receivedAt = 0;
@@ -393,17 +402,36 @@ const SIDEBAR_KEY = "kryos.sidebarCollapsed";
  * Collapses or expands the whole sidebar. The choice is a per-device view
  * convenience, so it lives in localStorage (best effort) rather than Rust.
  */
-function bindSidebarToggle(shell: HTMLElement, toggle: HTMLButtonElement): void {
+interface SidebarConfig {
+  /** localStorage key that remembers the collapsed state. */
+  key: string;
+  /** `data-*` attribute on the shell that the CSS reads. */
+  attribute: "sidebar" | "music";
+  name: string;
+}
+
+const LEFT_SIDEBAR: SidebarConfig = { key: SIDEBAR_KEY, attribute: "sidebar", name: "sidebar" };
+const MUSIC_SIDEBAR: SidebarConfig = {
+  key: "kryos.musicSidebarCollapsed",
+  attribute: "music",
+  name: "music",
+};
+
+function bindSidebarToggle(
+  shell: HTMLElement,
+  toggle: HTMLButtonElement,
+  { key, attribute, name }: SidebarConfig,
+): void {
   const set = (collapsed: boolean): void => {
-    shell.dataset.sidebar = collapsed ? "collapsed" : "open";
+    shell.dataset[attribute] = collapsed ? "collapsed" : "open";
     toggle.setAttribute("aria-expanded", String(!collapsed));
-    const label = collapsed ? "Show sidebar" : "Hide sidebar";
+    const label = collapsed ? `Show ${name}` : `Hide ${name}`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   };
   let collapsed = false;
   try {
-    collapsed = window.localStorage.getItem(SIDEBAR_KEY) === "true";
+    collapsed = window.localStorage.getItem(key) === "true";
   } catch {
     // Storage unavailable: start expanded.
   }
@@ -412,7 +440,7 @@ function bindSidebarToggle(shell: HTMLElement, toggle: HTMLButtonElement): void 
     collapsed = !collapsed;
     set(collapsed);
     try {
-      window.localStorage.setItem(SIDEBAR_KEY, String(collapsed));
+      window.localStorage.setItem(key, String(collapsed));
     } catch {
       // Not remembered; the toggle still works for this run.
     }
@@ -456,6 +484,7 @@ function collectRefs(root: HTMLElement): Refs {
     shell: ref("shell"),
     sidebar: ref("sidebar"),
     sidebarToggle: ref<HTMLButtonElement>("sidebarToggle"),
+    musicToggle: ref<HTMLButtonElement>("musicToggle"),
     tabs: ref("tabs"),
     settings: ref("settings"),
     themePicker: ref("themePicker"),

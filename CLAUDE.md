@@ -18,7 +18,7 @@ The code is still the Tauri 2 + vanilla TS template (a single `greet` command in
 
 ## Architecture Essentials
 
-- **Modular monolith, organized by feature**: timer, sessions, presets, history and preferences, mirrored in `src/modules/` and `src-tauri/src/modules/`. Infrastructure adapters (SQLite, notifications, audio) go in `src-tauri/src/infrastructure/`. Don't add extra crates, DI frameworks or a trait for every service.
+- **Modular monolith, organized by feature**: timer, sessions, presets, history, preferences and music, mirrored in `src/modules/` and `src-tauri/src/modules/`. Infrastructure adapters (SQLite, notifications, audio, the music player) go in `src-tauri/src/infrastructure/`. Don't add extra crates, DI frameworks or a trait for every service.
 - **Rust is authoritative** for timer state, transitions, validation and persistence. TypeScript only renders. It can animate the countdown between Rust events, but it must never be the source of truth for elapsed time.
 - **Thin Tauri commands**: `commands.rs` calls the module's service, and domain rules live in pure `domain.rs` code that can be tested without Tauri. Map typed errors to a serializable `{ code, message }` shape at the boundary.
 - **Frontend boundary**: call `invoke()` only from each module's `*.api.ts` wrapper, never from scattered UI files.
@@ -32,4 +32,5 @@ The code is still the Tauri 2 + vanilla TS template (a single `greet` command in
 - When focus completes, Kryos sends a notification and plays a sound, then starts a 10s countdown that begins the break automatically. If the user pauses during that countdown, ask whether to continue or end the session.
 - Reset restarts the **current interval**, not the whole session. Breaks can be skipped, and a session can be ended at any time (it then goes to save or discard). A session counts as completed only after a full focus/break cycle. Saving stores the configuration and the session name. Session notes were removed from scope; don't add them back. If Kryos closes mid-session, it saves the last configuration and offers to resume the session or start a new one.
 - The app opens maximized (not fullscreen, which misbehaves under tiling window managers). Zen mode switches the window to fullscreen while a session is shown and back when it ends or Zen is turned off.
+- Focus music plays from a local folder chosen by the user, only while a focus interval is running; it pauses on pause, the countdown and breaks.
 - History lists past saved study sessions; saved and suggested time blocks are the presets shown on the setup screen.

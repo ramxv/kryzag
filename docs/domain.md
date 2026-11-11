@@ -15,6 +15,7 @@ The user is the one in charge of settings his own time blocking.
 
 - Always open the app maximized.
 - Zen mode option.
+- Focus music: plays the user's own music from a local folder while they focus, and pauses on breaks.
 - Themes:
 	- Helios
 	- Selene

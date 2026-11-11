@@ -93,8 +93,9 @@ body {
   min-height: 100vh;
 }
 
-/* Layout: the timer fills the screen; the sidebar sits on the left while
-   choosing a session, can be collapsed, and disappears once one starts. */
+/* Layout: the timer fills the screen. The left sidebar (presets, history)
+   shows while choosing a session; the right one (music) shows in every state.
+   Both can be collapsed. */
 .shell {
   display: flex;
   min-height: 100vh;
@@ -499,7 +500,8 @@ button:focus-visible {
   flex-shrink: 1;
 }
 
-.shell[data-sidebar="collapsed"] .sidebar {
+.shell[data-sidebar="collapsed"] .sidebar:not(.sidebar-right),
+.shell[data-music="collapsed"] .sidebar-right {
   width: 0;
   padding-right: 0;
   padding-left: 0;
@@ -513,12 +515,26 @@ button:focus-visible {
 }
 
 /* One toggle for both states: over the sidebar header when open, in the
-   top-left corner of the timer when collapsed. */
+   corner of the timer when collapsed. */
 .sidebar-toggle {
   position: fixed;
   top: 1.25rem;
   left: 1.25rem;
   z-index: 20;
+}
+
+.sidebar-toggle-right {
+  right: 1.25rem;
+  left: auto;
+}
+
+.sidebar-right {
+  border-right: none;
+  border-left: 1px solid var(--color-border);
+}
+
+.shell[data-music="collapsed"] .sidebar-right {
+  border-left-color: transparent;
 }
 
 .sidebar-header {
@@ -725,14 +741,21 @@ button:focus-visible {
     width: auto;
   }
 
-  .shell[data-sidebar="collapsed"] .sidebar {
+  .sidebar-right {
+    order: 2;
+    border-left: none;
+  }
+
+  .shell[data-sidebar="collapsed"] .sidebar:not(.sidebar-right),
+  .shell[data-music="collapsed"] .sidebar-right {
     display: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
-  .shell[data-sidebar="collapsed"] .sidebar {
+  .shell[data-sidebar="collapsed"] .sidebar,
+  .shell[data-music="collapsed"] .sidebar-right {
     transition: none;
   }
 }
@@ -874,4 +897,196 @@ button:focus-visible {
 .history-clear {
   font-size: 0.85rem;
   color: var(--color-muted);
+}
+
+/* Focus music (P14): the right sidebar. */
+.music-header {
+  padding-right: 2.75rem;
+  padding-left: 0;
+  min-height: 2.4rem;
+}
+
+.music-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.music-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.music-player {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.music-now {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-muted);
+}
+
+.music-now-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.music-track {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-status {
+  font-size: 0.8rem;
+}
+
+.music-player[data-playing] :is(.music-now-icon, .music-track) {
+  color: var(--color-text);
+}
+
+.music-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.music-controls .icon-button {
+  width: 2rem;
+  height: 2rem;
+}
+
+.music-volume {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0.5rem;
+  accent-color: var(--color-text);
+}
+
+.music-source .sidebar-hint {
+  margin: 0 0 0.35rem;
+}
+
+.music-folder {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  text-align: left;
+}
+
+.music-folder:hover {
+  background: var(--color-surface);
+}
+
+.music-folder-icon {
+  color: var(--color-muted);
+}
+
+.music-folder-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.music-folder-name {
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-folder-hint {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.music-panel {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.music-tracks {
+  flex: 1;
+  min-height: 0;
+  margin: -0.75rem 0 0;
+  padding: 0 0 1.25rem;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-color: var(--color-border) transparent;
+  scrollbar-width: thin;
+}
+
+.music-track-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.music-track-item:hover {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.music-track-number {
+  flex: none;
+  min-width: 1.5rem;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.music-track-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.music-track-item[aria-current="true"] {
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+}
+
+.music-tracks[data-playing] .music-track-item[aria-current="true"] .music-track-number {
+  color: var(--color-accent);
+}
+
+/* Zen mode: the music sidebar fades with the other controls and comes back
+   on activity, without moving the clock. */
+.sidebar-right {
+  transition-property: width, padding, border-color, visibility, opacity;
+}
+
+:root[data-zen="on"] .shell:has(.timer-run[data-timed]:not([data-reveal]))
+  :is(.sidebar-right, .sidebar-toggle-right) {
+  opacity: 0;
+  pointer-events: none;
 }

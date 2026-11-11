@@ -297,6 +297,11 @@ impl<C: Clock> TimerService<C> {
         Ok(update)
     }
 
+    /// The domain state, for features that follow the timer (such as music).
+    pub fn timer_state(&self) -> &TimerState {
+        self.timer.state()
+    }
+
     /// The ended session, ready to save. Only available while the timer waits
     /// for the save-or-discard choice.
     pub fn session_record(&self) -> Result<SessionRecord, AppError> {

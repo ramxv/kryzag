@@ -43,7 +43,7 @@ pub fn save_zen_mode(connection: &Connection, enabled: bool) -> Result<(), AppEr
     )
 }
 
-fn read(connection: &Connection, key: &str) -> Result<Option<String>, AppError> {
+pub(crate) fn read(connection: &Connection, key: &str) -> Result<Option<String>, AppError> {
     connection
         .query_row(
             "SELECT value FROM preferences WHERE key = ?1",
@@ -54,7 +54,7 @@ fn read(connection: &Connection, key: &str) -> Result<Option<String>, AppError> 
         .map_err(AppError::internal)
 }
 
-fn write(connection: &Connection, key: &str, value: &str) -> Result<(), AppError> {
+pub(crate) fn write(connection: &Connection, key: &str, value: &str) -> Result<(), AppError> {
     connection
         .execute(
             "INSERT INTO preferences (key, value) VALUES (?1, ?2)

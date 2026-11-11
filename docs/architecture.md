@@ -71,6 +71,7 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 ├────────────────────────────────────────────────────┤
 │ Application modules                                │
 │ Timer | Sessions | Presets | History | Preferences  │
+│ Music                                               │
 ├────────────────────────────────────────────────────┤
 │ Domain models, validation, state transitions       │
 ├────────────────────────────────────────────────────┤
@@ -98,7 +99,8 @@ kryos/
 │   │   ├── sessions/
 │   │   ├── presets/
 │   │   ├── history/
-│   │   └── preferences/
+│   │   ├── preferences/
+│   │   └── music/
 │   └── shared/
 │       ├── components/
 │       ├── utils/
@@ -115,12 +117,14 @@ kryos/
         │   ├── sessions/
         │   ├── presets/
         │   ├── history/
-        │   └── preferences/
+        │   ├── preferences/
+        │   └── music/
         ├── infrastructure/
         │   ├── mod.rs
         │   ├── database.rs
         │   ├── notifications.rs
-        │   └── audio.rs
+        │   ├── audio.rs
+        │   └── music_player.rs
         └── shared/
             ├── mod.rs
             ├── error.rs
@@ -177,6 +181,7 @@ Rust owns timekeeping, state transitions, validation, persistence, and native de
 | **Presets** | Suggested and user-created configurations, duration validation, and configuration saving. |
 | **History** | Read recorded session outcomes (saved study sessions and their intervals) and expose them for browsing. |
 | **Preferences** | Theme, Zen mode, and application preferences; coordinate window behavior via infrastructure. |
+| **Music** | Focus music from a local folder: scanning, a shuffled looping playlist, and following the timer (plays only during a running focus). Settings live in `preferences`; playback is the `music_player` adapter. |
 
 ### Boundaries and Dependencies
 

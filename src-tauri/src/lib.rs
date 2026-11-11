@@ -4,6 +4,7 @@ mod shared;
 
 use infrastructure::database::Database;
 use modules::history::commands as history;
+use modules::music::commands as music;
 use modules::preferences::commands as preferences;
 use modules::presets::commands as presets;
 use modules::sessions::commands as sessions;
@@ -15,6 +16,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(timer::new_shared_timer())
         .setup(|app| {
             let db_path = app.path().app_data_dir()?.join("kryos.db");
@@ -24,6 +26,9 @@ pub fn run() {
             app.manage(database);
             app.manage(timer::new_focus_alerts(app.handle().clone()));
             timer::spawn_ticker(app.handle().clone());
+            if let Err(error) = music::setup(app.handle()) {
+                log::error!("music is unavailable: {error}");
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -55,6 +60,12 @@ pub fn run() {
             preferences::preferences_get,
             preferences::preferences_set_theme,
             preferences::preferences_set_zen_mode,
+            music::music_get,
+            music::music_choose_folder,
+            music::music_set_enabled,
+            music::music_set_volume,
+            music::music_next,
+            music::music_select,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
