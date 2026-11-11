@@ -24,7 +24,7 @@ The code is still the Tauri 2 + vanilla TS template (a single `greet` command in
 - **Frontend boundary**: call `invoke()` only from each module's `*.api.ts` wrapper, never from scattered UI files.
 - **Timer**: measure time with a monotonic clock, not decremented ticks. In tests, use explicit timestamps or mocked time, never real sleeps. States: Idle → Focus → TransitionCountdown (10s) → Break → AwaitingDecision → (continue → Focus) | SaveOrDiscard → End.
 - **Terminology**: keep *time-block configuration (preset)*, *study session* and *interval* as separate concepts. History rows snapshot the configuration values so they stay accurate after a preset is edited.
-- **Themes** (Helios, Selene, Eos) are CSS variable token sets. Zen mode hides UI and never changes timer semantics.
+- **Themes** (Helios, Selene, Eos, Igui) are CSS variable token sets. Igui also restyles shapes (square, heavy borders, hard shadows) in its own `[data-theme="igui"]` section. Zen mode hides UI and never changes timer semantics.
 
 ## Domain Rules to Respect
 

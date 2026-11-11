@@ -47,6 +47,22 @@
   --color-danger: #9f2a2f;
 }
 
+/* Igui — near-black with forest-green tints and a lime moss accent. Igui
+   also changes the look, not just the colours: see "Igui: brutalist look" at
+   the end. */
+:root[data-theme="igui"] {
+  color-scheme: dark;
+  --color-bg: #060907;
+  --color-surface: #0e1511;
+  --color-text: #e3eee4;
+  --color-muted: #8a9f8f;
+  --color-border: #22332a;
+  --color-border-strong: #c9dccd;
+  --color-accent: #b4e35b;
+  --color-accent-text: #060907;
+  --color-danger: #ff7a59;
+}
+
 /* Before JavaScript applies a theme, follow the OS like "system" does. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
@@ -1234,4 +1250,162 @@ button:focus-visible {
   :is(.sidebar-right, .sidebar-toggle-right) {
   opacity: 0;
   pointer-events: none;
+}
+
+/*
+ * Igui: brutalist look. Square corners, thick borders, solid offset shadows
+ * that press in when clicked, heavy uppercase labels and solid accent fills
+ * for whatever is selected. Only applies while Igui is the theme.
+ */
+:root[data-theme="igui"] {
+  --radius-tile: 0;
+  --radius-pill: 0;
+  --ease: 0s linear;
+  --igui-line: 2px solid var(--color-border-strong);
+  --igui-shadow-color: #4a7558;
+  --igui-shadow: 4px 4px 0 var(--igui-shadow-color);
+}
+
+:root[data-theme="igui"] *,
+:root[data-theme="igui"] *::before,
+:root[data-theme="igui"] *::after {
+  border-radius: 0 !important;
+}
+
+/* Buttons: heavy and uppercase; the shadow disappears as they press in. */
+:root[data-theme="igui"]
+  button:not(.icon-button, .stepper, .preset-item, .music-track-item, .settings-section-toggle, .music-folder, [role="tab"]) {
+  padding: 0.6rem 1.1rem;
+  border: var(--igui-line);
+  box-shadow: var(--igui-shadow);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-theme="igui"]
+  button:not(.icon-button, .stepper, .preset-item, .music-track-item, .settings-section-toggle, .music-folder, [role="tab"]):hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+:root[data-theme="igui"] button:active:not(:disabled, .icon-button, .stepper, [role="tab"]) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+
+:root[data-theme="igui"] .button-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+:root[data-theme="igui"] .button-primary:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+  opacity: 1;
+}
+
+/* Cards and panels: hard edges and a solid shadow. */
+:root[data-theme="igui"]
+  :is(.duration, .preset-item, .history-item, .music-player, .music-folder, .preset-editor, .settings-panel) {
+  border: var(--igui-line);
+  background: var(--color-surface);
+  box-shadow: var(--igui-shadow);
+}
+
+:root[data-theme="igui"] .settings-panel {
+  box-shadow: 6px 6px 0 var(--igui-shadow-color);
+}
+
+:root[data-theme="igui"] :is(.duration:focus-within, .preset-item:hover, .music-folder:hover) {
+  border-color: var(--color-accent);
+}
+
+:root[data-theme="igui"] .duration[data-invalid] {
+  border-color: var(--color-danger);
+}
+
+:root[data-theme="igui"] .preset-item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 4px 4px 0 var(--color-accent);
+}
+
+:root[data-theme="igui"] .preset-editor-field input {
+  border: var(--igui-line);
+}
+
+/* Structure: heavy rules between the columns. */
+:root[data-theme="igui"] .sidebar {
+  border-right: var(--igui-line);
+}
+
+:root[data-theme="igui"] .sidebar-right {
+  border-right: none;
+  border-left: var(--igui-line);
+}
+
+:root[data-theme="igui"] .settings-section + .settings-section {
+  border-top: var(--igui-line);
+}
+
+/* Tabs: a hard-edged segmented control with a solid selected block. */
+:root[data-theme="igui"] .tabs {
+  gap: 0;
+  padding: 0;
+  border: var(--igui-line);
+}
+
+:root[data-theme="igui"] .tabs [role="tab"] {
+  padding: 0.4rem 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-theme="igui"] .tabs [role="tab"][aria-selected="true"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  box-shadow: none;
+}
+
+/* Selected rows: a solid accent block instead of a soft highlight. */
+:root[data-theme="igui"] :is(.theme-option:has(input:checked), .music-track-item[aria-current="true"]) {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  box-shadow: none;
+}
+
+:root[data-theme="igui"]
+  :is(.theme-option:has(input:checked), .music-track-item[aria-current="true"])
+  :is(.theme-option-hint, .theme-option-icon, .theme-option-check, .font-option-sample, .music-track-number, .music-track-meta, .music-track-length, .music-track-ext) {
+  border-color: currentColor;
+  color: inherit;
+}
+
+/* Type: heavy, uppercase headings and a dense clock. */
+:root[data-theme="igui"] :is(.setup-name input, .timer-name, .music-title, .resume-title) {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root[data-theme="igui"] :is(.duration-label, .timer-phase, .settings-section-label, .music-source .sidebar-hint) {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+:root[data-theme="igui"] :is(.duration-input, .timer-clock) {
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+:root[data-theme="igui"] .timer-controls {
+  /* Extra room for the 4px block shadows. */
+  gap: 1rem 1.1rem;
+}
+
+:root[data-theme="igui"] :is(input[type="range"], input[type="checkbox"]) {
+  accent-color: var(--color-accent);
 }

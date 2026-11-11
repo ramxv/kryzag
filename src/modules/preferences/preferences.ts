@@ -20,6 +20,7 @@ const THEMES: { value: ThemeChoice; label: string; hint: string; icon: IconName 
   { value: "helios", label: "Helios", hint: "Warm light", icon: "sun" },
   { value: "selene", label: "Selene", hint: "Cool dark", icon: "moon" },
   { value: "eos", label: "Eos", hint: "Soft dawn", icon: "sunHorizon" },
+  { value: "igui", label: "Igui", hint: "Brutalist forest", icon: "treeEvergreen" },
 ];
 
 /**

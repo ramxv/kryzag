@@ -14,6 +14,8 @@ pub enum ThemeChoice {
     Helios,
     Selene,
     Eos,
+    /// Dark forest green with a brutalist look (square, heavy, hard shadows).
+    Igui,
 }
 
 impl ThemeChoice {
@@ -23,9 +25,10 @@ impl ThemeChoice {
             "helios" => Ok(Self::Helios),
             "selene" => Ok(Self::Selene),
             "eos" => Ok(Self::Eos),
+            "igui" => Ok(Self::Igui),
             _ => Err(AppError::validation(
                 "preferences.invalid_theme",
-                "Choose Helios, Selene, Eos, or follow the system.",
+                "Choose Helios, Selene, Eos, Igui, or follow the system.",
             )),
         }
     }
@@ -36,6 +39,7 @@ impl ThemeChoice {
             Self::Helios => "helios",
             Self::Selene => "selene",
             Self::Eos => "eos",
+            Self::Igui => "igui",
         }
     }
 }
@@ -107,6 +111,7 @@ mod tests {
             ThemeChoice::Helios,
             ThemeChoice::Selene,
             ThemeChoice::Eos,
+            ThemeChoice::Igui,
         ] {
             assert_eq!(ThemeChoice::parse(choice.as_str()).unwrap(), choice);
         }
@@ -114,7 +119,7 @@ mod tests {
 
     #[test]
     fn invalid_theme_rejected() {
-        for text in ["", "Helios", "dark", "sol"] {
+        for text in ["", "Helios", "Igui", "dark", "sol"] {
             let error = ThemeChoice::parse(text).unwrap_err();
             assert_eq!(error.code(), "preferences.invalid_theme", "input {text:?}");
         }

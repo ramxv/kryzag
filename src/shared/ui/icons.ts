@@ -16,6 +16,7 @@ import sidebarSimple from "@phosphor-icons/core/assets/light/sidebar-simple-ligh
 import skipForward from "@phosphor-icons/core/assets/light/skip-forward-light.svg?raw";
 import sun from "@phosphor-icons/core/assets/light/sun-light.svg?raw";
 import sunHorizon from "@phosphor-icons/core/assets/light/sun-horizon-light.svg?raw";
+import treeEvergreen from "@phosphor-icons/core/assets/light/tree-evergreen-light.svg?raw";
 import trash from "@phosphor-icons/core/assets/light/trash-light.svg?raw";
 
 const ICONS = {
@@ -36,6 +37,7 @@ const ICONS = {
   sun,
   sunHorizon,
   trash,
+  treeEvergreen,
 } as const;
 
 export type IconName = keyof typeof ICONS;

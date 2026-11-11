@@ -99,6 +99,7 @@ mod tests {
             ThemeChoice::Helios,
             ThemeChoice::Selene,
             ThemeChoice::Eos,
+            ThemeChoice::Igui,
             ThemeChoice::System,
         ] {
             save_theme(&connection, theme).unwrap();

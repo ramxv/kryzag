@@ -20,6 +20,7 @@ The user is the one in charge of settings his own time blocking.
 	- Helios
 	- Selene
 	- Eos
+	- Igui
 
 ### 1. Time block System
 
