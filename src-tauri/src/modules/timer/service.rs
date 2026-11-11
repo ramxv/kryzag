@@ -285,9 +285,11 @@ impl<C: Clock> TimerService<C> {
         })
     }
 
-    /// "End": ends from a paused countdown, or declines another cycle.
+    /// "End": ends early from a running or paused phase, ends from a paused
+    /// countdown, or declines another cycle.
     pub fn end_session(&mut self) -> Result<TimerUpdate, AppError> {
-        let update = self.command(|timer, _| match timer.state() {
+        let update = self.command(|timer, now| match timer.state() {
+            TimerState::Running { .. } | TimerState::Paused { .. } => timer.stop(now),
             TimerState::CountdownPausedDecision { .. } => timer.countdown_end(),
             _ => timer.decline(),
         })?;
@@ -771,6 +773,38 @@ mod tests {
 
         assert_eq!(update.snapshot.status, TimerStatus::SaveOrDiscard);
         assert_eq!(update.snapshot.remaining_ms, None);
+    }
+
+    #[test]
+    fn end_during_focus_offers_save_with_partial_time() {
+        let (mut service, clock) = started();
+        clock.advance(Duration::from_secs(7));
+
+        let update = service.end_session().unwrap();
+
+        assert_eq!(update.snapshot.status, TimerStatus::SaveOrDiscard);
+        let record = service.session_record().unwrap();
+        assert!(!record.completed);
+        assert_eq!(record.ended_at, "2026-11-10T08:00:07Z");
+        assert_eq!(record.intervals.len(), 1);
+        assert_eq!(record.intervals[0].elapsed_seconds, 7);
+        assert_eq!(record.intervals[0].outcome, IntervalOutcome::Skipped);
+    }
+
+    #[test]
+    fn end_while_paused_offers_save() {
+        let (mut service, clock) = started();
+        clock.advance(Duration::from_secs(4));
+        service.pause().unwrap();
+        clock.advance(Duration::from_secs(60));
+
+        let update = service.end_session().unwrap();
+
+        assert_eq!(update.snapshot.status, TimerStatus::SaveOrDiscard);
+        assert_eq!(
+            service.session_record().unwrap().intervals[0].elapsed_seconds,
+            4
+        );
     }
 
     #[test]

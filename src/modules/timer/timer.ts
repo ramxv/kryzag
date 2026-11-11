@@ -50,6 +50,7 @@ type Action =
   | "resume"
   | "reset"
   | "skipBreak"
+  | "stop"
   | "continue"
   | "end"
   | "save"
@@ -60,6 +61,7 @@ const ACTIONS: Record<Action, () => Promise<TimerSnapshot>> = {
   resume: resumeTimer,
   reset: resetTimer,
   skipBreak: skipBreak,
+  stop: endSession,
   continue: continueSession,
   end: endSession,
   save: saveSession,
@@ -115,6 +117,7 @@ const TEMPLATE = `
           <button type="button" data-action="resume">Resume</button>
           <button type="button" data-action="reset">Reset</button>
           <button type="button" data-action="skipBreak">Skip break</button>
+          <button type="button" data-action="stop">End session</button>
           <button type="button" data-action="continue">Continue</button>
           <button type="button" data-action="end">End session</button>
           <button type="button" data-action="save" class="button-primary">Save session</button>
@@ -471,6 +474,7 @@ function collectRefs(root: HTMLElement): Refs {
       resume: button("resume"),
       reset: button("reset"),
       skipBreak: button("skipBreak"),
+      stop: button("stop"),
       continue: button("continue"),
       end: button("end"),
       save: button("save"),
@@ -509,6 +513,7 @@ function render(refs: Refs, snapshot: TimerSnapshot): void {
     resume: status === "paused",
     reset: timed && inInterval,
     skipBreak: timed && phase === "break",
+    stop: timed,
     continue: status === "countdownDecision" || status === "awaitingDecision",
     end: status === "countdownDecision" || status === "awaitingDecision",
     save: status === "saveOrDiscard",

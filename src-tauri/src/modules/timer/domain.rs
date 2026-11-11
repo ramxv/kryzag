@@ -64,7 +64,8 @@ pub enum IntervalKind {
 pub enum IntervalOutcome {
     /// Ran until its deadline.
     Completed,
-    /// The break was skipped before its deadline.
+    /// Stopped before its deadline: the break was skipped, or the session was
+    /// ended early.
     Skipped,
 }
 
@@ -378,6 +379,23 @@ impl Timer {
             matches!(self.state, TimerState::CountdownPausedDecision { .. }),
             "end from the countdown",
         )?;
+        self.state = TimerState::SaveOrDiscard;
+        Ok(())
+    }
+
+    /// Ends the session early from a running or paused Focus, Break or
+    /// countdown: the current interval is recorded with the time spent so far
+    /// as stopped early, and the timer waits for the save-or-discard choice.
+    /// An unfinished break does not complete its cycle.
+    pub fn stop(&mut self, now: Instant) -> Result<(), TimerError> {
+        self.require(
+            matches!(
+                self.state,
+                TimerState::Running { .. } | TimerState::Paused { .. }
+            ),
+            "end the session",
+        )?;
+        self.end_interval(now, IntervalOutcome::Skipped);
         self.state = TimerState::SaveOrDiscard;
         Ok(())
     }
@@ -1568,5 +1586,74 @@ mod tests {
             app_error.to_string(),
             "Cannot pause while the timer is idle."
         );
+    }
+
+    // Ending a session early
+
+    #[test]
+    fn stop_during_focus_records_partial_focus() {
+        let t0 = Instant::now();
+        let mut timer = started(t0);
+
+        timer.stop(t0 + 300 * SEC).unwrap();
+
+        assert_eq!(timer.state(), &TimerState::SaveOrDiscard);
+        assert_eq!(
+            log(&timer),
+            vec![(IntervalKind::Focus, 300 * SEC, IntervalOutcome::Skipped)]
+        );
+        assert!(!timer.is_completed());
+    }
+
+    #[test]
+    fn stop_while_paused_excludes_the_pause() {
+        let t0 = Instant::now();
+        let mut timer = started(t0);
+        timer.pause(t0 + 120 * SEC).unwrap();
+
+        timer.stop(t0 + 900 * SEC).unwrap();
+
+        assert_eq!(timer.state(), &TimerState::SaveOrDiscard);
+        assert_eq!(log(&timer)[0].1, 120 * SEC);
+    }
+
+    #[test]
+    fn stop_during_countdown_keeps_the_completed_focus() {
+        let t0 = Instant::now();
+        let mut timer = in_countdown(t0);
+
+        timer.stop(t0 + FOCUS + 3 * SEC).unwrap();
+
+        assert_eq!(timer.state(), &TimerState::SaveOrDiscard);
+        assert_eq!(
+            log(&timer),
+            vec![(IntervalKind::Focus, FOCUS, IntervalOutcome::Completed)]
+        );
+    }
+
+    #[test]
+    fn stop_during_break_does_not_complete_the_cycle() {
+        let t0 = Instant::now();
+        let mut timer = in_break(t0);
+
+        timer.stop(break_start(t0) + 60 * SEC).unwrap();
+
+        assert_eq!(timer.state(), &TimerState::SaveOrDiscard);
+        assert_eq!(
+            log(&timer)[1],
+            (IntervalKind::Break, 60 * SEC, IntervalOutcome::Skipped)
+        );
+        assert_eq!(timer.completed_cycles(), 0);
+    }
+
+    #[test]
+    fn stop_rejected_outside_a_timed_phase() {
+        let t0 = Instant::now();
+        let mut idle = Timer::new();
+        assert!(idle.stop(t0).is_err());
+
+        let mut waiting = awaiting_decision(t0);
+        assert!(waiting.stop(break_start(t0) + BREAK).is_err());
+        assert_eq!(waiting.state(), &TimerState::AwaitingDecision);
     }
 }

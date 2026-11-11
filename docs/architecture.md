@@ -219,6 +219,7 @@ Additional transitions:
 
 - **Pause / resume** apply to Focus and Break. Pausing during TransitionCountdown instead asks the user whether to continue the session (resume the countdown into Break) or end it (go to SaveOrDiscard).
 - **Reset** restarts the current interval (Focus or Break) from its full duration; it does not restart the session or discard completed cycles. Reset is not available during the transition countdown. Time spent in the interval before a reset is not recorded: the interval restarts at the reset.
+- **End session** is available while Focus, Break or the countdown is running or paused, with no extra confirmation (the save-or-discard prompt that follows is the only question). The current interval is recorded with the time spent so far as stopped early, an unfinished break does not complete its cycle, and the timer goes to SaveOrDiscard, where Discard returns to the setup screen.
 - **Skip break** moves from Break directly to AwaitingDecision.
 - A session is **completed** only once at least one full focus/break cycle has finished; ending earlier records it as not completed. A cycle whose break was skipped counts as a full cycle.
 
