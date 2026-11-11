@@ -46,6 +46,8 @@ pub fn run() {
             timer::active_session_discard,
             presets::presets_list,
             presets::presets_save,
+            presets::presets_update,
+            presets::presets_delete,
             sessions::session_save,
             sessions::session_discard,
             history::history_sessions,

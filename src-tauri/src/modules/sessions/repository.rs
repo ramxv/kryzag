@@ -16,7 +16,8 @@ pub fn save(connection: &mut Connection, record: &SessionRecord) -> Result<i64, 
             "INSERT INTO study_sessions
              (config_id, name_snapshot, focus_seconds_snapshot, break_seconds_snapshot,
               started_at, ended_at, status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+             -- The preset may have been deleted during the session; then keep no link.
+             VALUES ((SELECT id FROM time_block_configs WHERE id = ?1), ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 record.preset_id,
                 record.name,
@@ -271,6 +272,21 @@ mod tests {
             .unwrap();
         let stored = get(&connection, id).unwrap();
 
+        assert_eq!(stored.config_id, None);
+        assert_eq!(stored.name, "Math Study");
+    }
+
+    #[test]
+    fn session_saved_after_its_preset_was_deleted() {
+        let mut connection = open_in_memory();
+        connection
+            .execute("DELETE FROM time_block_configs WHERE id = 1", [])
+            .unwrap();
+
+        // The session started from preset 1 before it was deleted.
+        let id = save(&mut connection, &record(Some(1))).unwrap();
+
+        let stored = get(&connection, id).unwrap();
         assert_eq!(stored.config_id, None);
         assert_eq!(stored.name, "Math Study");
     }

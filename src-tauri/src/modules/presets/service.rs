@@ -60,6 +60,40 @@ pub fn save(
     repository::insert(connection, &config, created_at).map(PresetView::from)
 }
 
+/// Changes a user preset's name and durations. Suggested presets can't be
+/// edited (user decision), and the result can't duplicate another preset.
+pub fn update(
+    connection: &Connection,
+    id: i64,
+    name: &str,
+    focus_seconds: u32,
+    break_seconds: u32,
+) -> Result<PresetView, AppError> {
+    let existing = repository::get(connection, id)?;
+    if existing.config.source() == ConfigSource::Suggested {
+        return Err(AppError::validation(
+            "preset.suggested_read_only",
+            "Suggested presets can't be edited. Save your own version instead.",
+        ));
+    }
+    let config = TimeBlockConfig::new(name, focus_seconds, break_seconds, ConfigSource::User)?;
+    let duplicate = repository::list(connection)?
+        .iter()
+        .any(|other| other.id != id && same_values(&other.config, &config));
+    if duplicate {
+        return Err(AppError::validation(
+            "preset.duplicate",
+            "This time block is already a preset.",
+        ));
+    }
+    repository::update(connection, id, &config).map(PresetView::from)
+}
+
+/// Deletes a preset, suggested or user. Saved sessions are kept.
+pub fn delete(connection: &Connection, id: i64) -> Result<(), AppError> {
+    repository::delete(connection, id)
+}
+
 fn same_values(a: &TimeBlockConfig, b: &TimeBlockConfig) -> bool {
     a.name() == b.name()
         && a.focus_seconds() == b.focus_seconds()
@@ -156,6 +190,120 @@ mod tests {
         save(&connection, "Classic", 1500, 240, NOW).unwrap();
 
         assert_eq!(user_presets(&connection).len(), 2);
+    }
+
+    // P13 — edit and delete
+
+    #[test]
+    fn update_changes_name_and_durations() {
+        let connection = open_in_memory();
+        let saved = save(&connection, "Math", 1500, 300, NOW).unwrap();
+
+        let updated = update(&connection, saved.id, " Physics ", 3000, 600).unwrap();
+
+        assert_eq!(
+            updated,
+            PresetView {
+                id: saved.id,
+                name: "Physics".to_owned(),
+                focus_seconds: 3000,
+                break_seconds: 600,
+                source: ConfigSource::User,
+            }
+        );
+        assert_eq!(user_presets(&connection), vec![updated]);
+    }
+
+    #[test]
+    fn update_rejects_invalid_config_without_change() {
+        let connection = open_in_memory();
+        let saved = save(&connection, "Math", 1500, 300, NOW).unwrap();
+
+        for (name, focus, brk, code) in [
+            ("Math", 300, 300, "config.focus_not_greater_than_break"),
+            ("  ", 1500, 300, "config.blank_name"),
+            ("Math", 1500, 0, "config.zero_break"),
+        ] {
+            let error = update(&connection, saved.id, name, focus, brk).unwrap_err();
+            assert_eq!(error.code(), code);
+        }
+
+        assert_eq!(user_presets(&connection), vec![saved]);
+    }
+
+    #[test]
+    fn update_rejects_suggested_preset() {
+        let connection = open_in_memory();
+        let before = list(&connection).unwrap();
+
+        // Classic is the seeded suggestion with id 1.
+        let error = update(&connection, 1, "My Classic", 1800, 300).unwrap_err();
+
+        assert_eq!(error.code(), "preset.suggested_read_only");
+        assert_eq!(list(&connection).unwrap(), before);
+    }
+
+    #[test]
+    fn update_rejects_duplicate_of_other_preset() {
+        let connection = open_in_memory();
+        let math = save(&connection, "Math", 1500, 300, NOW).unwrap();
+
+        // Same values as the suggested Classic.
+        let error = update(&connection, math.id, "Classic", 1500, 300).unwrap_err();
+
+        assert_eq!(error.code(), "preset.duplicate");
+        assert_eq!(user_presets(&connection), vec![math]);
+    }
+
+    #[test]
+    fn update_keeping_own_values_is_allowed() {
+        let connection = open_in_memory();
+        let math = save(&connection, "Math", 1500, 240, NOW).unwrap();
+
+        let same = update(&connection, math.id, "Math", 1500, 240).unwrap();
+
+        assert_eq!(same, math);
+    }
+
+    #[test]
+    fn update_missing_preset_not_found() {
+        assert_eq!(
+            update(&open_in_memory(), 99, "Math", 1500, 300)
+                .unwrap_err()
+                .code(),
+            "preset.not_found"
+        );
+    }
+
+    #[test]
+    fn delete_removes_user_preset() {
+        let connection = open_in_memory();
+        let math = save(&connection, "Math", 1500, 240, NOW).unwrap();
+
+        delete(&connection, math.id).unwrap();
+
+        assert!(user_presets(&connection).is_empty());
+        assert_eq!(
+            load(&connection, math.id).unwrap_err().code(),
+            "preset.not_found"
+        );
+    }
+
+    #[test]
+    fn delete_removes_suggested_preset() {
+        let connection = open_in_memory();
+
+        delete(&connection, 1).unwrap();
+
+        assert!(list(&connection).unwrap().is_empty());
+    }
+
+    #[test]
+    fn delete_missing_preset_not_found() {
+        assert_eq!(
+            delete(&open_in_memory(), 42).unwrap_err().code(),
+            "preset.not_found"
+        );
     }
 
     #[test]

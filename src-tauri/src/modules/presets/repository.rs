@@ -62,7 +62,48 @@ pub fn get(connection: &Connection, id: i64) -> Result<StoredPreset, AppError> {
         )
         .optional()
         .map_err(AppError::internal)?
-        .ok_or_else(|| AppError::not_found("preset.not_found", "That preset no longer exists."))?
+        .ok_or_else(not_found)?
+}
+
+/// Replaces a preset's name and durations, keeping its id, source and
+/// creation time.
+pub fn update(
+    connection: &Connection,
+    id: i64,
+    config: &TimeBlockConfig,
+) -> Result<StoredPreset, AppError> {
+    let changed = connection
+        .execute(
+            "UPDATE time_block_configs SET name = ?1, focus_seconds = ?2, break_seconds = ?3
+             WHERE id = ?4",
+            params![
+                config.name(),
+                config.focus_seconds(),
+                config.break_seconds(),
+                id
+            ],
+        )
+        .map_err(AppError::internal)?;
+    if changed == 0 {
+        return Err(not_found());
+    }
+    get(connection, id)
+}
+
+/// Deletes a preset. Saved sessions keep their snapshot; their link to the
+/// preset is cleared by the `ON DELETE SET NULL` foreign key.
+pub fn delete(connection: &Connection, id: i64) -> Result<(), AppError> {
+    let deleted = connection
+        .execute("DELETE FROM time_block_configs WHERE id = ?1", [id])
+        .map_err(AppError::internal)?;
+    if deleted == 0 {
+        return Err(not_found());
+    }
+    Ok(())
+}
+
+fn not_found() -> AppError {
+    AppError::not_found("preset.not_found", "That preset no longer exists.")
 }
 
 /// Reads a row and revalidates it through the domain constructor, so a

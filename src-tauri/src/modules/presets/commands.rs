@@ -27,3 +27,25 @@ pub fn presets_save(
         &time::now_utc(),
     )
 }
+
+#[tauri::command]
+pub fn presets_update(
+    database: State<'_, Database>,
+    id: i64,
+    name: String,
+    focus_seconds: u32,
+    break_seconds: u32,
+) -> Result<PresetView, AppError> {
+    service::update(
+        &*database.connection()?,
+        id,
+        &name,
+        focus_seconds,
+        break_seconds,
+    )
+}
+
+#[tauri::command]
+pub fn presets_delete(database: State<'_, Database>, id: i64) -> Result<(), AppError> {
+    service::delete(&*database.connection()?, id)
+}
