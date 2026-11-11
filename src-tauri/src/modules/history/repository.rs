@@ -55,6 +55,15 @@ pub fn list(connection: &Connection) -> Result<Vec<SessionSummary>, AppError> {
     rows.collect::<Result<_, _>>().map_err(AppError::internal)
 }
 
+/// Deletes every saved session; their intervals go with them (`ON DELETE
+/// CASCADE`). Presets and the resumable session are not touched. Returns how
+/// many sessions were removed.
+pub fn clear(connection: &Connection) -> Result<usize, AppError> {
+    connection
+        .execute("DELETE FROM study_sessions", [])
+        .map_err(AppError::internal)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -174,6 +183,68 @@ mod tests {
         assert!(!summary.completed);
         assert_eq!(summary.completed_cycles, 0);
         assert_eq!(summary.focus_time_seconds, 600);
+    }
+
+    fn count(connection: &Connection, table: &str) -> i64 {
+        connection
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                row.get(0)
+            })
+            .unwrap()
+    }
+
+    #[test]
+    fn clear_removes_all_sessions_and_intervals() {
+        let mut connection = open_in_memory();
+        for at in ["2026-11-09T08:00:00Z", "2026-11-10T08:00:00Z"] {
+            sessions::save(
+                &mut connection,
+                &record(
+                    "Math",
+                    at,
+                    true,
+                    vec![
+                        interval(IntervalKind::Focus, 1500, IntervalOutcome::Completed),
+                        interval(IntervalKind::Break, 300, IntervalOutcome::Completed),
+                    ],
+                ),
+            )
+            .unwrap();
+        }
+
+        let removed = clear(&connection).unwrap();
+
+        assert_eq!(removed, 2);
+        assert!(list(&connection).unwrap().is_empty());
+        assert_eq!(count(&connection, "session_intervals"), 0);
+    }
+
+    #[test]
+    fn clear_keeps_presets_and_active_session() {
+        let mut connection = open_in_memory();
+        sessions::save(
+            &mut connection,
+            &record("Math", "2026-11-10T08:00:00Z", true, vec![]),
+        )
+        .unwrap();
+        connection
+            .execute(
+                "INSERT INTO active_session (id, snapshot_json, saved_at)
+                 VALUES (1, '{}', '2026-11-10T09:00:00Z')",
+                [],
+            )
+            .unwrap();
+        let presets_before = count(&connection, "time_block_configs");
+
+        clear(&connection).unwrap();
+
+        assert_eq!(count(&connection, "time_block_configs"), presets_before);
+        assert_eq!(count(&connection, "active_session"), 1);
+    }
+
+    #[test]
+    fn clear_on_empty_history_is_ok() {
+        assert_eq!(clear(&open_in_memory()).unwrap(), 0);
     }
 
     #[test]

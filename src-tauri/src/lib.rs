@@ -51,6 +51,7 @@ pub fn run() {
             sessions::session_save,
             sessions::session_discard,
             history::history_sessions,
+            history::history_clear,
             preferences::preferences_get,
             preferences::preferences_set_theme,
             preferences::preferences_set_zen_mode,
