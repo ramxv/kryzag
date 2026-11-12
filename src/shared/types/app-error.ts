@@ -13,3 +13,8 @@ export function isAppError(value: unknown): value is AppError {
     typeof candidate.code === "string" && typeof candidate.message === "string"
   );
 }
+
+/** The message to show for a failed command, or `fallback` for anything else. */
+export function errorMessage(error: unknown, fallback: string): string {
+  return isAppError(error) ? error.message : fallback;
+}

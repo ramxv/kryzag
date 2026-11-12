@@ -6,13 +6,14 @@ Before making changes, look up project information in `docs/` and read the docum
 
 ## Project Structure & Module Organization
 
-Kryos is a Tauri 2 desktop application with a vanilla TypeScript frontend and a Rust backend.
+Kryos is a Tauri 2 desktop application with a React and TypeScript frontend and a Rust backend.
 
-- `src/main.ts` handles DOM events and invokes Tauri commands; `src/styles.css` contains application styles.
-- `index.html` defines the frontend markup.
+- `src/main.tsx` mounts the React app; `src/app/` composes the feature modules in `src/modules/`.
+- `src/shared/ui/` holds the shadcn/ui-style components; `src/styles.css` is the Tailwind entry and defines the theme tokens.
+- `index.html` is the page shell that loads `src/main.tsx`.
 - `src-tauri/src/lib.rs` implements commands and configures the Tauri runtime; `main.rs` launches it.
 - `src-tauri/tauri.conf.json` controls application and bundle settings; `capabilities/` defines permissions, and `icons/` contains app icons.
-- `vite.config.ts` and `tsconfig.json` configure frontend development and type checking.
+- `vite.config.ts` and `tsconfig.json` configure frontend development and type checking; `@/` is an alias for `src/`. `components.json` configures the shadcn CLI.
 - `dist/` and `src-tauri/target/` contain generated output. Do not edit them directly.
 
 ## Build, Test, and Development Commands
@@ -29,7 +30,7 @@ Use Bun for frontend dependencies and scripts, matching `bun.lock` and Tauri's l
 
 ## Coding Style & Naming Conventions
 
-Follow existing TypeScript conventions: two-space indentation, double quotes, semicolons, and camelCase variables and functions. Preserve strict typing and handle nullable DOM queries explicitly. Use snake_case for Rust functions and variables, and format Rust changes with `cargo fmt --manifest-path src-tauri/Cargo.toml`. No dedicated JavaScript formatter or linter is configured. Register new Rust commands in `generate_handler!` and keep frontend invocation names consistent.
+Follow existing TypeScript conventions: two-space indentation, double quotes, semicolons, and camelCase variables and functions. Name files in kebab-case (`run-view.tsx`, `use-timer.ts`) and components in PascalCase. Keep components presentational, put state and effects in `use-*.ts` hooks, and put pure helpers in `*.view.ts`. Style with Tailwind classes and the theme tokens, and use Phosphor icons from `@phosphor-icons/react`. Preserve strict typing. Use snake_case for Rust functions and variables, and format Rust changes with `cargo fmt --manifest-path src-tauri/Cargo.toml`. No dedicated JavaScript formatter or linter is configured. Register new Rust commands in `generate_handler!` and keep frontend invocation names consistent.
 
 ## Testing Guidelines
 

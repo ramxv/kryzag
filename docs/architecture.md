@@ -7,7 +7,7 @@ Kryos is a minimal, non-distracting desktop study application for configurable f
 **Technology stack**
 
 - Desktop runtime: Tauri
-- Frontend: vanilla TypeScript, HTML, and CSS
+- Frontend: React and TypeScript, styled with Tailwind CSS; shadcn/ui-style components on Radix primitives; Phosphor icons
 - Backend: Rust
 - Local persistence: SQLite
 
@@ -17,7 +17,7 @@ Kryos is a minimal, non-distracting desktop study application for configurable f
 
 - Minimal, simple, useful, and non-distracting UX.
 - Organize code by **feature**, not only by technical layer.
-- Keep business rules in Rust; keep rendering and user interaction in TypeScript.
+- Keep business rules in Rust; keep rendering and user interaction in React.
 - Keep Tauri commands thin and domain logic testable without Tauri.
 - Prefer direct, readable code over speculative abstraction.
 - Keep operations local-first; the initial architecture does not require a server.
@@ -59,10 +59,10 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 
 ```text
 ┌────────────────────────────────────────────────────┐
-│ Frontend: vanilla HTML / CSS / TypeScript          │
+│ Frontend: React + TypeScript                       │
 │                                                    │
-│ UI screens + feature modules                       │
-│ DOM events, display state, rendering, user input   │
+│ App composition + feature modules + shared UI      │
+│ Display state, rendering, user input               │
 └──────────────────────┬─────────────────────────────┘
                        │ invoke() / Tauri events
                        ▼
@@ -89,11 +89,9 @@ kryos/
 ├── index.html
 ├── package.json
 ├── src/
-│   ├── main.ts
-│   ├── styles.css
-│   ├── app/
-│   │   ├── app.ts
-│   │   └── router.ts
+│   ├── main.tsx
+│   ├── styles.css          # Tailwind entry, theme tokens
+│   ├── app/                # Composition root: connects the modules
 │   ├── modules/
 │   │   ├── timer/
 │   │   ├── sessions/
@@ -102,7 +100,9 @@ kryos/
 │   │   ├── preferences/
 │   │   └── music/
 │   └── shared/
-│       ├── components/
+│       ├── ui/             # shadcn/ui-style components (atoms)
+│       ├── hooks/
+│       ├── lib/
 │       ├── utils/
 │       └── types/
 └── src-tauri/
@@ -149,24 +149,35 @@ The frontend is responsible for displaying the timer, choosing configurations, s
 
 **Responsibilities**
 
-- Render HTML and update the DOM.
+- Render the UI with React components.
 - Handle clicks, forms, keyboard shortcuts, and accessibility.
 - Maintain ephemeral UI state (open dialogs, selected tabs, form drafts).
 - Perform basic input checks for immediate feedback; Rust revalidates authoritative constraints.
 - Call Rust through a small feature-specific API wrapper.
 - Subscribe to timer/state events and render the latest authoritative state.
 
-A feature can use this layout when it warrants separate files:
+Each concern has its own kind of file inside a feature module:
 
 ```text
 src/modules/timer/
-├── timer.ts          # DOM logic and rendering
 ├── timer.api.ts      # invoke() wrappers and event subscriptions
-├── timer.types.ts    # Frontend-facing types
-└── timer.css         # Module-specific styles
+├── timer.types.ts    # Types that mirror Rust's
+├── timer.view.ts     # Pure helpers: labels, formatting (no React)
+├── use-timer.ts      # Hook: state, effects and calls to the API
+└── run-view.tsx      # Components: render props, report events
 ```
 
-HTML may stay in `index.html` or be split into feature templates as the UI grows. No SPA framework or client-side global state library is necessary initially.
+**Layers**
+
+- **`shared/ui/`** holds small, generic components in the shadcn/ui style: Button, Tabs, Popover, Accordion, RadioGroup, Slider, Checkbox, Input, Card and so on. They wrap Radix primitives, take a `className`, use `cva` for variants and know nothing about Kryos. `components.json` points the shadcn CLI at this folder, so `bunx shadcn add <name>` puts new ones there.
+- **Feature modules** build their components from `shared/ui`. Components receive data and callbacks as props; hooks (`use-*.ts`) own state and talk to the module's `*.api.ts`.
+- **`app/`** is the composition root. It calls the hooks and passes one module's data to another's components, so modules never import each other's UI. The exception already in the domain is presets using the timer's duration rules and types.
+
+**State.** React state and hooks only; there is no router and no global state library. Rust stays the source of truth: hooks mirror what Rust sends and never keep time or validate authoritatively.
+
+**Styling.** Tailwind utility classes in the components. `src/styles.css` defines the theme tokens with shadcn/ui's variable names (`--background`, `--card`, `--primary`, …), the shape tokens (`rounded-card`, `rounded-pill`, …) and the `igui:` variant. Use `cn()` from `shared/lib/utils` to combine classes.
+
+**Icons.** Phosphor, from `@phosphor-icons/react`, in the light weight set once in `app/app.tsx`.
 
 **Boundary rule:** avoid calling `invoke()` throughout unrelated UI files. Keep Tauri interaction in the corresponding module's `*.api.ts`.
 
@@ -258,7 +269,7 @@ These are **architecture candidates**, not a finalized database schema. Do not e
 
 - **Window size:** open maximized (`"maximized": true` in `tauri.conf.json`). Startup fullscreen was dropped because it does not fit tiling window managers.
 - **Zen mode:** a UI presentation mode that hides nonessential controls and makes the window fullscreen while a session is shown, without altering timer semantics.
-- **Themes:** Helios, Selene, Eos, and Igui should be implemented as CSS design tokens/variables, not duplicated style sheets for every view. Igui (a brutalist forest theme) additionally overrides shapes such as corners, borders, and shadows in one scoped section.
+- **Themes:** Helios, Selene, Eos, and Igui should be implemented as CSS design tokens/variables, not duplicated style sheets for every view. Igui (a brutalist forest theme) additionally changes shapes such as corners, borders, and shadows: it zeroes the radius tokens, and components add `igui:` classes.
 - **Notifications and sound:** Rust coordinates domain events; infrastructure adapters integrate with Tauri/OS facilities. Respect OS permissions and audio availability.
 
 ## Testing Strategy
@@ -281,7 +292,7 @@ Suggested tests include:
 - Handle invalid or repeated actions without corrupting state.
 - Preserve historical duration snapshots when a saved configuration changes.
 
-Use mocked time or explicit timestamps in timer tests rather than real sleeps. Frontend tests should focus on rendering, user actions, and integration with the typed Tauri API boundary.
+Use mocked time or explicit timestamps in timer tests rather than real sleeps. Frontend tests should focus on rendering, user actions, and integration with the typed Tauri API boundary; the pure `*.view.ts` helpers and `duration.ts` are the easiest place to start.
 
 ## Evolution Guidelines
 

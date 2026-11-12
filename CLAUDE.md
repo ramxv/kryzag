@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current State
 
-The code is still the Tauri 2 + vanilla TS template (a single `greet` command in `src-tauri/src/lib.rs`, a greeting form in `index.html`/`src/main.ts`). Kryos is planned as a study timer with configurable focus/break intervals. The target design lives in `docs/architecture.md` (structure, module boundaries, timer state machine, candidate SQLite schema) and `docs/domain.md` (business rules). Read both before adding features. Build toward that design one vertical slice at a time, and add a feature directory only when its first real code needs it.
+Kryos is a working study timer with configurable focus/break intervals: a Tauri 2 app with a Rust backend and a React + TypeScript frontend (Tailwind CSS, shadcn/ui-style components, Phosphor icons). The design lives in `docs/architecture.md` (structure, module boundaries, timer state machine, SQLite schema) and `docs/domain.md` (business rules). Read both before adding features. Add a feature directory only when its first real code needs it.
 
 ## Commands
 
@@ -21,10 +21,11 @@ The code is still the Tauri 2 + vanilla TS template (a single `greet` command in
 - **Modular monolith, organized by feature**: timer, sessions, presets, history, preferences and music, mirrored in `src/modules/` and `src-tauri/src/modules/`. Infrastructure adapters (SQLite, notifications, audio, the music player) go in `src-tauri/src/infrastructure/`. Don't add extra crates, DI frameworks or a trait for every service.
 - **Rust is authoritative** for timer state, transitions, validation and persistence. TypeScript only renders. It can animate the countdown between Rust events, but it must never be the source of truth for elapsed time.
 - **Thin Tauri commands**: `commands.rs` calls the module's service, and domain rules live in pure `domain.rs` code that can be tested without Tauri. Map typed errors to a serializable `{ code, message }` shape at the boundary.
-- **Frontend boundary**: call `invoke()` only from each module's `*.api.ts` wrapper, never from scattered UI files.
+- **Frontend boundary**: call `invoke()` only from each module's `*.api.ts` wrapper, never from components.
+- **Frontend layers**: generic components in `src/shared/ui/` (shadcn/ui style: Radix primitives, `cva` variants, `cn()`); feature modules hold hooks (`use-*.ts`, state and API calls), pure helpers (`*.view.ts`) and presentational components; `src/app/` composes the modules. No router and no global state library.
 - **Timer**: measure time with a monotonic clock, not decremented ticks. In tests, use explicit timestamps or mocked time, never real sleeps. States: Idle → Focus → TransitionCountdown (10s) → Break → AwaitingDecision → (continue → Focus) | SaveOrDiscard → End.
 - **Terminology**: keep *time-block configuration (preset)*, *study session* and *interval* as separate concepts. History rows snapshot the configuration values so they stay accurate after a preset is edited.
-- **Themes** (Helios, Selene, Eos, Igui) are CSS variable token sets. Igui also restyles shapes (square, heavy borders, hard shadows) in its own `[data-theme="igui"]` section. Zen mode hides UI and never changes timer semantics.
+- **Themes** (Helios, Selene, Eos, Igui) are CSS variable token sets in `src/styles.css`, named as shadcn/ui names them. Igui also restyles shapes (square, heavy borders, hard shadows): it zeroes the radius tokens and components add `igui:` Tailwind classes. Zen mode hides UI and never changes timer semantics.
 
 ## Domain Rules to Respect
 

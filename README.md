@@ -2,7 +2,7 @@
 
 A desktop study timer. Set a focus and break length, start a session, and Kryos keeps time, tells you when focus ends, and saves your sessions to a history.
 
-Built with [Tauri 2](https://tauri.app), Rust and vanilla TypeScript.
+Built with [Tauri 2](https://tauri.app), Rust, React and TypeScript.
 
 ## Features
 

@@ -1,88 +1,108 @@
+@import "tailwindcss";
+
 /*
- * Design tokens. Every colour in the app comes from these variables, and each
- * theme (Helios, Selene, Eos) redefines them. `data-theme` on <html> picks the
- * theme; "follow the system" resolves to Helios (light) or Selene (dark).
+ * Igui restyles shapes as well as colours, so components opt in with the
+ * `igui:` variant, e.g. `igui:uppercase`. It is more specific than a plain or
+ * `hover:` utility, so repeat the state when it matters (`igui:hover:…`).
+ */
+@custom-variant igui (:root[data-theme="igui"] &);
+
+/*
+ * Design tokens. Every colour in the app comes from these variables, named as
+ * shadcn/ui names them, and each theme (Helios, Selene, Eos, Igui) redefines
+ * them. `data-theme` on <html> picks the theme; "follow the system" resolves
+ * to Helios (light) or Selene (dark).
  */
 
 /* Helios — warm, sunlit light. Also the fallback before a theme is applied. */
 :root,
 :root[data-theme="helios"] {
   color-scheme: light;
-  --color-bg: #f6f1e7;
-  --color-surface: #fffcf5;
-  --color-text: #2b261d;
-  --color-muted: #6e6555;
-  --color-border: #e6ddcb;
-  --color-border-strong: #c4b89f;
-  --color-accent: #2b261d;
-  --color-accent-text: #f6f1e7;
-  --color-danger: #a8261c;
+  --background: #f6f1e7;
+  --card: #fffcf5;
+  --foreground: #2b261d;
+  --muted-foreground: #6e6555;
+  --border: #e6ddcb;
+  --border-strong: #c4b89f;
+  --primary: #2b261d;
+  --primary-foreground: #f6f1e7;
+  --destructive: #a8261c;
 }
 
 /* Selene — cool, moonlit dark. */
 :root[data-theme="selene"] {
   color-scheme: dark;
-  --color-bg: #11131a;
-  --color-surface: #191c25;
-  --color-text: #e4e7f0;
-  --color-muted: #9097a8;
-  --color-border: #272b37;
-  --color-border-strong: #454c5f;
-  --color-accent: #e4e7f0;
-  --color-accent-text: #11131a;
-  --color-danger: #ff8f86;
+  --background: #11131a;
+  --card: #191c25;
+  --foreground: #e4e7f0;
+  --muted-foreground: #9097a8;
+  --border: #272b37;
+  --border-strong: #454c5f;
+  --primary: #e4e7f0;
+  --primary-foreground: #11131a;
+  --destructive: #ff8f86;
 }
 
 /* Eos — dawn: rose and peach with a terracotta accent. */
 :root[data-theme="eos"] {
   color-scheme: light;
-  --color-bg: #fbefeb;
-  --color-surface: #fff8f5;
-  --color-text: #3b2a2d;
-  --color-muted: #7e6167;
-  --color-border: #efd9d2;
-  --color-border-strong: #d6b2a8;
-  --color-accent: #b0544a;
-  --color-accent-text: #fff8f5;
-  --color-danger: #9f2a2f;
+  --background: #fbefeb;
+  --card: #fff8f5;
+  --foreground: #3b2a2d;
+  --muted-foreground: #7e6167;
+  --border: #efd9d2;
+  --border-strong: #d6b2a8;
+  --primary: #b0544a;
+  --primary-foreground: #fff8f5;
+  --destructive: #9f2a2f;
 }
 
-/* Igui — near-black with forest-green tints and a lime moss accent. Igui
-   also changes the look, not just the colours: see "Igui: brutalist look" at
-   the end. */
+/*
+ * Igui — near-black with forest-green tints and a lime moss accent. Igui is
+ * also brutalist: square corners, thick borders, solid offset shadows and no
+ * easing. The shapes come from these tokens plus `igui:` classes.
+ */
 :root[data-theme="igui"] {
   color-scheme: dark;
-  --color-bg: #060907;
-  --color-surface: #0e1511;
-  --color-text: #e3eee4;
-  --color-muted: #8a9f8f;
-  --color-border: #22332a;
-  --color-border-strong: #c9dccd;
-  --color-accent: #b4e35b;
-  --color-accent-text: #060907;
-  --color-danger: #ff7a59;
+  --background: #060907;
+  --card: #0e1511;
+  --foreground: #e3eee4;
+  --muted-foreground: #8a9f8f;
+  --border: #22332a;
+  --border-strong: #c9dccd;
+  --primary: #b4e35b;
+  --primary-foreground: #060907;
+  --destructive: #ff7a59;
+
+  --radius-tile: 0;
+  --radius-card: 0;
+  --radius-control: 0;
+  --radius-field: 0;
+  --radius-badge: 0;
+  --radius-pill: 0;
+  --ease: 0s;
 }
 
-/* Before JavaScript applies a theme, follow the OS like "system" does. */
+/* Before React applies a theme, follow the OS like "system" does. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --color-bg: #11131a;
-    --color-surface: #191c25;
-    --color-text: #e4e7f0;
-    --color-muted: #9097a8;
-    --color-border: #272b37;
-    --color-border-strong: #454c5f;
-    --color-accent: #e4e7f0;
-    --color-accent-text: #11131a;
-    --color-danger: #ff8f86;
+    --background: #11131a;
+    --card: #191c25;
+    --foreground: #e4e7f0;
+    --muted-foreground: #9097a8;
+    --border: #272b37;
+    --border-strong: #454c5f;
+    --primary: #e4e7f0;
+    --primary-foreground: #11131a;
+    --destructive: #ff8f86;
   }
 }
 
 :root {
-  --radius-tile: 18px;
-  --radius-pill: 999px;
-  --ease: 160ms ease;
+  /* Hover and state transitions: `duration-(--ease)`. Igui turns them off. */
+  --ease: 160ms;
+  --hard-shadow-color: #4a7558;
 
   /* Font stacks; <html data-font> picks one (set in Settings). */
   --font-system:
@@ -94,1331 +114,77 @@
   --font-literata: "Literata Variable", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
   --font-ui: var(--font-system);
-
-  font-family: var(--font-ui);
-  font-size: 16px;
-  line-height: 1.5;
-  font-weight: 400;
-  color: var(--color-text);
-  background-color: var(--color-bg);
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-body {
-  margin: 0;
-  background-color: var(--color-bg);
-}
-
-#app {
-  min-height: 100vh;
-}
-
-/* Layout: the timer fills the screen. The left sidebar (presets, history)
-   shows while choosing a session; the right one (music) shows in every state.
-   Both can be collapsed. */
-.shell {
-  display: flex;
-  min-height: 100vh;
-}
-
-[hidden] {
-  display: none !important;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-input,
-button {
-  font: inherit;
-  color: inherit;
-}
-
-.icon {
-  display: inline-flex;
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: none;
-  border-radius: 10px;
-  color: var(--color-muted);
-}
-
-.icon-button:hover:not(:disabled),
-.icon-button[aria-expanded="true"]:is(.settings-toggle) {
-  background: var(--color-border);
-  color: var(--color-text);
-}
-
-button {
-  padding: 0.5rem 1.1rem;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border);
-  background: transparent;
-  cursor: pointer;
-  transition:
-    border-color var(--ease),
-    background-color var(--ease),
-    opacity var(--ease);
-}
-
-button:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
-}
-
-button:focus-visible {
-  outline: 2px solid var(--color-muted);
-  outline-offset: 2px;
-}
-
-.button-primary {
-  padding: 0.8rem 1.5rem;
-  border: none;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  font-weight: 500;
-  letter-spacing: 0.01em;
-}
-
-.button-primary:hover:not(:disabled) {
-  opacity: 0.88;
-}
-
-.button-primary:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* Setup */
-
-.setup {
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  width: min(26rem, calc(100vw - 3rem));
-}
-
-.setup-name input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.25rem 0;
-  border: none;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  font-size: 1.75rem;
-  font-weight: 500;
-  text-align: center;
-  transition: border-color var(--ease);
-}
-
-.setup-name input::placeholder {
-  color: var(--color-muted);
-  font-weight: 400;
-}
-
-.setup-name input:hover {
-  border-bottom-color: var(--color-border);
-}
-
-.setup-name input:focus {
-  outline: none;
-  border-bottom-color: var(--color-border-strong);
-}
-
-.setup-name input[aria-invalid="true"] {
-  border-bottom-color: var(--color-danger);
-}
-
-.setup-blocks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-@media (max-width: 26rem) {
-  .setup-blocks {
-    grid-template-columns: 1fr;
-  }
-}
-
-.duration {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 1rem 0.5rem 1.1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-tile);
-  background: var(--color-surface);
-  transition: border-color var(--ease);
-}
-
-.duration:focus-within {
-  border-color: var(--color-border-strong);
-}
-
-.duration[data-invalid] {
-  border-color: var(--color-danger);
-}
-
-.duration-label {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: text;
-}
-
-.duration-control {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.duration-input {
-  width: 5ch;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  font-size: 2.25rem;
-  font-weight: 300;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.duration-input:focus {
-  outline: none;
-}
-
-.stepper {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: none;
-  color: var(--color-muted);
-  line-height: 1;
-  opacity: 0.45;
-}
-
-.stepper .icon {
-  width: 1rem;
-  height: 1rem;
-}
-
-.duration:hover .stepper,
-.duration:focus-within .stepper {
-  opacity: 1;
-}
-
-.stepper:hover {
-  background: var(--color-border);
-  color: var(--color-text);
-}
-
-.setup-hint {
-  min-height: 1.5rem;
-  margin: -0.75rem 0 0;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  text-align: center;
-}
-
-.setup-hint[data-tone="error"] {
-  color: var(--color-danger);
-}
-
-/* Running timer */
-
-.timer {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 2rem 1.5rem;
-  text-align: center;
-}
-
-.timer-name,
-.timer-phase,
-.timer-prompt,
-.timer-cycles {
-  margin: 0;
-}
-
-.timer-phase,
-.timer-cycles {
-  color: var(--color-muted);
-}
-
-/* Name and phase sit together; the clock gets room; the controls and the
-   cycle count stand apart from it. */
-.timer-run {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.timer-run .timer-cycles {
-  margin-top: 1.75rem;
-}
-
-.timer-clock {
-  margin: 0.75rem 0 2.25rem;
-  font-size: 6rem;
-  font-weight: 300;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-.timer-controls {
-  display: flex;
-  gap: 0.75rem;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-.timer-error {
-  min-height: 1.5rem;
-  margin: 0;
-  color: var(--color-danger);
-}
-
-.setup-save {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  cursor: pointer;
-}
-
-/* Save or discard (P09) */
-.timer-notice {
-  min-height: 1.25rem;
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--color-muted);
-}
-
-/* Resume an interrupted session (P10) */
-.resume {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.resume-title {
-  margin: 0;
-  font-size: 1.25rem;
-}
-
-.resume-detail {
-  margin: 0;
-  color: var(--color-muted);
-}
-
-/* History (P11) */
-.history,
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.history-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-}
-
-.history-item-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.history-name {
-  font-weight: 500;
-}
-
-.history-status {
-  font-size: 0.8rem;
-  color: var(--color-muted);
-}
-
-.history-status[data-completed="true"] {
-  color: var(--color-text);
-}
-
-.history-when,
-.history-details {
-  margin: 0;
-  font-size: 0.85rem;
-  color: var(--color-muted);
-}
-
-.history-error {
-  min-height: 1.25rem;
-  margin: 0;
-  color: var(--color-danger);
-}
-
-/* Sidebar: presets and history tabs, plus the settings popover. */
-.sidebar {
-  --sidebar-width: 21rem;
-  flex: none;
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  box-sizing: border-box;
-  width: var(--sidebar-width);
-  height: 100vh;
-  padding: 1.25rem 1.25rem 0;
-  overflow: hidden;
-  border-right: 1px solid var(--color-border);
-  text-align: left;
-  transition:
-    width 220ms ease,
-    padding 220ms ease,
-    border-color 220ms ease,
-    visibility 0s;
-}
-
-/* Keep the contents at full width while the column animates closed. */
-.sidebar > * {
-  flex-shrink: 0;
-  box-sizing: border-box;
-  width: calc(var(--sidebar-width) - 2.5rem);
-}
-
-.sidebar > .sidebar-panel {
-  flex-shrink: 1;
-}
-
-.shell[data-sidebar="collapsed"] .sidebar:not(.sidebar-right),
-.shell[data-music="collapsed"] .sidebar-right {
-  width: 0;
-  padding-right: 0;
-  padding-left: 0;
-  border-right-color: transparent;
-  visibility: hidden;
-  transition:
-    width 220ms ease,
-    padding 220ms ease,
-    border-color 220ms ease,
-    visibility 0s 220ms;
-}
-
-/* One toggle for both states: over the sidebar header when open, in the
-   corner of the timer when collapsed. */
-.sidebar-toggle {
-  position: fixed;
-  top: 1.25rem;
-  left: 1.25rem;
-  z-index: 20;
-}
-
-.sidebar-toggle-right {
-  right: 1.25rem;
-  left: auto;
-}
-
-.sidebar-right {
-  border-right: none;
-  border-left: 1px solid var(--color-border);
-}
-
-.shell[data-music="collapsed"] .sidebar-right {
-  border-left-color: transparent;
-}
-
-.sidebar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-left: 2.75rem;
-}
-
-.tabs {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-}
-
-.tabs [role="tab"] {
-  padding: 0.3rem 0.9rem;
-  border: none;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-}
-
-.tabs [role="tab"]:hover {
-  color: var(--color-text);
-}
-
-.tabs [role="tab"][aria-selected="true"] {
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: 0 0 0 1px var(--color-border);
-}
-
-.sidebar-panel {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-bottom: 1.25rem;
-}
-
-.sidebar-hint,
-.sidebar-empty {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: 0.85rem;
-}
-
-.preset-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.preset-item {
-  display: grid;
-  /* Name on top, details below; every card has the same two lines. */
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 0.15rem 0.5rem;
-  box-sizing: border-box;
-  width: 100%;
-  /* Room on the right for the edit/delete buttons laid over the card. */
-  padding: 0.75rem 5rem 0.75rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-  text-align: left;
-}
-
-.preset-item[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-}
-
-.preset-item-name {
-  grid-column: 1 / -1;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.preset-item-detail {
-  color: var(--color-muted);
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.preset-item-tag {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-}
-
-.preset-item-tag::before {
-  content: "·";
-  margin-right: 0.4rem;
-}
-
-.settings {
-  position: relative;
-}
-
-.settings-panel {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  right: 0;
-  z-index: 10;
-  width: 15rem;
-  padding: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
-}
-
-.theme-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.theme-option {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0.6rem;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background-color var(--ease);
-}
-
-.theme-option:hover {
-  background: var(--color-bg);
-}
-
-.theme-option:has(input:focus-visible) {
-  outline: 2px solid var(--color-muted);
-  outline-offset: -2px;
-}
-
-.theme-option-icon {
-  color: var(--color-muted);
-}
-
-.theme-option-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.theme-option-label {
-  font-size: 0.9rem;
-}
-
-.theme-option-hint {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-
-.theme-option-check {
-  width: 1rem;
-  height: 1rem;
-  visibility: hidden;
-}
-
-.theme-option:has(input:checked) {
-  background: var(--color-bg);
-}
-
-.theme-option:has(input:checked) :is(.theme-option-icon, .theme-option-check) {
-  visibility: visible;
-  color: var(--color-text);
 }
 
-/* Fonts (Settings). Each option previews its own font. */
 :root[data-font="inter"] { --font-ui: var(--font-inter); }
 :root[data-font="atkinson"] { --font-ui: var(--font-atkinson); }
 :root[data-font="nunito"] { --font-ui: var(--font-nunito); }
 :root[data-font="literata"] { --font-ui: var(--font-literata); }
 :root[data-font="mono"] { --font-ui: var(--font-mono); }
 
-.settings-panel {
-  max-height: calc(100vh - 6rem);
-  overflow-y: auto;
+/* Shapes: `rounded-tile`, `rounded-card`, … and the Igui `shadow-hard`. */
+@theme {
+  --radius-tile: 18px;
+  --radius-card: 14px;
+  --radius-control: 10px;
+  --radius-field: 8px;
+  --radius-badge: 4px;
+  --radius-pill: 999px;
+  --shadow-hard: 4px 4px 0 var(--hard-shadow-color);
+  --shadow-hard-lg: 6px 6px 0 var(--hard-shadow-color);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
-/* Settings sections: an accordion whose headers show the current choice. */
-.settings-section + .settings-section {
-  margin-top: 2px;
-  padding-top: 2px;
-  border-top: 1px solid var(--color-border);
+/* Colours and the UI font as Tailwind utilities: `bg-card`, `text-primary`, … */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--border);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--border);
+  --color-ring: var(--muted-foreground);
+  --font-sans: var(--font-ui);
 }
 
-.settings-section-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  width: 100%;
-  padding: 0.6rem;
-  border: none;
-  border-radius: 10px;
-  text-align: left;
-}
-
-.settings-section-toggle:hover {
-  background: var(--color-bg);
-}
-
-.settings-section-label {
-  flex: 1;
-  font-size: 0.9rem;
-}
-
-.settings-section-value {
-  color: var(--color-muted);
-  font-size: 0.8rem;
-}
-
-.settings-section-caret {
-  width: 0.9rem;
-  height: 0.9rem;
-  color: var(--color-muted);
-  transition: transform var(--ease);
-}
-
-.settings-section-toggle[aria-expanded="true"] .settings-section-caret {
-  transform: rotate(180deg);
-}
-
-.settings-section-body {
-  padding-bottom: 0.25rem;
-}
-
-.font-option-sample {
-  flex: none;
-  width: 1.25rem;
-  color: var(--color-muted);
-  font-size: 0.95rem;
-  text-align: center;
-}
-
-.font-option:has(input:checked) .font-option-sample {
-  color: var(--color-text);
-}
-
-.font-option[data-font-option="system"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-system); }
-.font-option[data-font-option="inter"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-inter); }
-.font-option[data-font-option="atkinson"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-atkinson); }
-.font-option[data-font-option="nunito"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-nunito); }
-.font-option[data-font-option="literata"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-literata); }
-.font-option[data-font-option="mono"] :is(.font-option-sample, .theme-option-label) { font-family: var(--font-mono); }
-
-/* Narrow windows: the sidebar drops below the form. */
-@media (max-width: 760px) {
-  .shell {
-    flex-direction: column;
+@layer base {
+  * {
+    border-color: var(--border);
   }
 
-  .sidebar {
-    order: 1;
-    position: static;
-    width: auto;
-    height: auto;
-    border-top: 1px solid var(--color-border);
-    border-right: none;
+  :root {
+    font-size: 16px;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
   }
 
-  .sidebar > * {
-    width: auto;
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-ui);
+    line-height: 1.5;
   }
 
-  .sidebar-right {
-    order: 2;
-    border-left: none;
+  button:not(:disabled),
+  [role="radio"]:not(:disabled) {
+    cursor: pointer;
   }
 
-  .shell[data-sidebar="collapsed"] .sidebar:not(.sidebar-right),
-  .shell[data-music="collapsed"] .sidebar-right {
-    display: none;
+  :is(button, [role="slider"]):focus-visible {
+    outline: 2px solid var(--muted-foreground);
+    outline-offset: 2px;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .sidebar,
-  .shell[data-sidebar="collapsed"] .sidebar,
-  .shell[data-music="collapsed"] .sidebar-right {
-    transition: none;
-  }
-}
-
-/* Zen mode (P12): only the clock while a session is timed. */
-.zen-toggle[aria-pressed="true"] {
-  border-color: var(--color-accent);
-}
-
-.timer-run :is(.timer-name, .timer-phase, .timer-cycles, .timer-prompt, .timer-controls) {
-  transition: opacity 400ms ease;
-}
-
-:root[data-zen="on"] .timer-run[data-timed] :is(.timer-name, .timer-phase, .timer-cycles, .timer-prompt) {
-  opacity: 0;
-}
-
-:root[data-zen="on"] .timer-run[data-timed]:not([data-reveal]) .timer-controls {
-  opacity: 0;
-  pointer-events: none;
-}
-
-:root[data-zen="on"] .timer-run[data-timed]:not([data-reveal]) {
-  cursor: none;
-}
-
-/* Manage presets and history (P13) */
-.preset-row {
-  display: grid;
-  grid-template-areas: "card";
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-}
-
-/* The actions sit inside the card so every row is the same width. */
-.preset-row > .preset-item,
-.preset-row > .preset-actions {
-  grid-area: card;
-}
-
-.preset-actions {
-  display: flex;
-  align-self: center;
-  justify-self: end;
-  gap: 0.1rem;
-  margin-right: 0.5rem;
-  opacity: 0;
-  transition: opacity var(--ease);
-}
-
-.preset-row:hover .preset-actions,
-.preset-row:focus-within .preset-actions {
-  opacity: 1;
-}
-
-.preset-action {
-  width: 2rem;
-  height: 2rem;
-}
-
-.preset-action[data-confirming],
-.history-clear[data-confirming] {
-  width: auto;
-  padding: 0 0.6rem;
-  border: 1px solid var(--color-danger);
-  border-radius: var(--radius-pill);
-  color: var(--color-danger);
-  font-size: 0.8rem;
-}
-
-.preset-row-error {
-  margin: 0;
-  font-size: 0.8rem;
-  color: var(--color-danger);
-}
-
-.preset-row-error:empty {
-  display: none;
-}
-
-.preset-editor {
-  display: grid;
-  /* minmax(0, …) lets the columns shrink below the inputs' intrinsic width. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem;
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 0.75rem;
-  border: 1px solid var(--color-accent);
-  border-radius: 14px;
-  background: var(--color-surface);
-}
-
-.preset-row-editing {
-  display: block;
-}
-
-.preset-editor-field {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 0.2rem;
-  font-size: 0.75rem;
-  color: var(--color-muted);
-}
-
-.preset-editor-name {
-  grid-column: 1 / -1;
-}
-
-.preset-editor-field input {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.95rem;
-  padding: 0.35rem 0.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.preset-editor-actions {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-.preset-editor-actions button {
-  padding: 0.4rem 0.9rem;
-  font-size: 0.85rem;
-}
-
-.preset-editor .preset-row-error {
-  grid-column: 1 / -1;
-}
-
-.history-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.history-clear {
-  font-size: 0.85rem;
-  color: var(--color-muted);
-}
-
-/* Focus music (P14): the right sidebar. */
-.music-header {
-  padding-right: 2.75rem;
-  padding-left: 0;
-  min-height: 2.4rem;
-}
-
-.music-title {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 500;
-}
-
-.music-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.music-player {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  background: var(--color-surface);
-}
-
-.music-now {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  color: var(--color-muted);
-}
-
-.music-now-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.3;
-}
-
-.music-track {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-status {
-  overflow: hidden;
-  font-size: 0.8rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-player[data-playing] :is(.music-now-icon, .music-track) {
-  color: var(--color-text);
-}
-
-.music-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.music-controls .icon-button {
-  width: 2rem;
-  height: 2rem;
-}
-
-.music-volume {
-  flex: 1;
-  min-width: 0;
-  margin-left: 0.5rem;
-  accent-color: var(--color-text);
-}
-
-.music-source .sidebar-hint {
-  margin: 0 0 0.35rem;
-}
-
-.music-folder {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  text-align: left;
-}
-
-.music-folder:hover {
-  background: var(--color-surface);
-}
-
-.music-folder-icon {
-  color: var(--color-muted);
-}
-
-.music-folder-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.music-folder-name {
-  overflow: hidden;
-  font-size: 0.9rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-folder-hint {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-}
-
-.music-panel {
-  flex-shrink: 1;
-  min-height: 0;
-}
-
-.music-tracks {
-  flex: 1;
-  min-height: 0;
-  margin: -0.75rem 0 0;
-  padding: 0 0 1.25rem;
-  overflow-y: auto;
-  list-style: none;
-  scrollbar-color: var(--color-border) transparent;
-  scrollbar-width: thin;
-}
-
-.music-track-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  width: 100%;
-  padding: 0.45rem 0.75rem;
-  border: none;
-  border-radius: 10px;
-  color: var(--color-muted);
-  font-size: 0.875rem;
-  text-align: left;
-}
-
-.music-track-item:hover {
-  background: var(--color-surface);
-  color: var(--color-text);
-}
-
-.music-track-number {
-  flex: none;
-  min-width: 1.5rem;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.music-track-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.3;
-}
-
-.music-track-name,
-.music-track-meta {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.music-track-meta:empty {
-  display: none;
-}
-
-.music-track-meta {
-  color: var(--color-muted);
-  font-size: 0.75rem;
-  font-weight: 400;
-}
-
-.music-track-side {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.2rem;
-  line-height: 1.3;
-}
-
-.music-track-length {
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.music-track-length:empty {
-  display: none;
-}
-
-.music-track-ext {
-  padding: 0 0.35rem;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
-  color: var(--color-muted);
-  font-size: 0.625rem;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-}
-
-.music-track-item[aria-current="true"] {
-  background: var(--color-surface);
-  color: var(--color-text);
-  font-weight: 500;
-  box-shadow: inset 0 0 0 1px var(--color-border);
-}
-
-.music-tracks[data-playing] .music-track-item[aria-current="true"] .music-track-number {
-  color: var(--color-accent);
-}
-
-/* Zen mode: the music sidebar fades with the other controls and comes back
-   on activity, without moving the clock. */
-.sidebar-right {
-  transition-property: width, padding, border-color, visibility, opacity;
-}
-
-:root[data-zen="on"] .shell:has(.timer-run[data-timed]:not([data-reveal]))
-  :is(.sidebar-right, .sidebar-toggle-right) {
-  opacity: 0;
-  pointer-events: none;
-}
-
-/*
- * Igui: brutalist look. Square corners, thick borders, solid offset shadows
- * that press in when clicked, heavy uppercase labels and solid accent fills
- * for whatever is selected. Only applies while Igui is the theme.
- */
-:root[data-theme="igui"] {
-  --radius-tile: 0;
-  --radius-pill: 0;
-  --ease: 0s linear;
-  --igui-line: 2px solid var(--color-border-strong);
-  --igui-shadow-color: #4a7558;
-  --igui-shadow: 4px 4px 0 var(--igui-shadow-color);
-}
-
-:root[data-theme="igui"] *,
-:root[data-theme="igui"] *::before,
-:root[data-theme="igui"] *::after {
-  border-radius: 0 !important;
-}
-
-/* Buttons: heavy and uppercase; the shadow disappears as they press in. */
-:root[data-theme="igui"]
-  button:not(.icon-button, .stepper, .preset-item, .music-track-item, .settings-section-toggle, .music-folder, [role="tab"]) {
-  padding: 0.6rem 1.1rem;
-  border: var(--igui-line);
-  box-shadow: var(--igui-shadow);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-:root[data-theme="igui"]
-  button:not(.icon-button, .stepper, .preset-item, .music-track-item, .settings-section-toggle, .music-folder, [role="tab"]):hover:not(:disabled) {
-  border-color: var(--color-accent);
-}
-
-:root[data-theme="igui"] button:active:not(:disabled, .icon-button, .stepper, [role="tab"]) {
-  transform: translate(4px, 4px);
-  box-shadow: none;
-}
-
-:root[data-theme="igui"] .button-primary {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-}
-
-:root[data-theme="igui"] .button-primary:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
-  opacity: 1;
-}
-
-/* Cards and panels: hard edges and a solid shadow. */
-:root[data-theme="igui"]
-  :is(.duration, .preset-item, .history-item, .music-player, .music-folder, .preset-editor, .settings-panel) {
-  border: var(--igui-line);
-  background: var(--color-surface);
-  box-shadow: var(--igui-shadow);
-}
-
-:root[data-theme="igui"] .settings-panel {
-  box-shadow: 6px 6px 0 var(--igui-shadow-color);
-}
-
-:root[data-theme="igui"] :is(.duration:focus-within, .preset-item:hover, .music-folder:hover) {
-  border-color: var(--color-accent);
-}
-
-:root[data-theme="igui"] .duration[data-invalid] {
-  border-color: var(--color-danger);
-}
-
-:root[data-theme="igui"] .preset-item[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  box-shadow: 4px 4px 0 var(--color-accent);
-}
-
-:root[data-theme="igui"] .preset-editor-field input {
-  border: var(--igui-line);
-}
-
-/* Structure: heavy rules between the columns. */
-:root[data-theme="igui"] .sidebar {
-  border-right: var(--igui-line);
-}
-
-:root[data-theme="igui"] .sidebar-right {
-  border-right: none;
-  border-left: var(--igui-line);
-}
-
-:root[data-theme="igui"] .settings-section + .settings-section {
-  border-top: var(--igui-line);
-}
-
-/* Tabs: a hard-edged segmented control with a solid selected block. */
-:root[data-theme="igui"] .tabs {
-  gap: 0;
-  padding: 0;
-  border: var(--igui-line);
-}
-
-:root[data-theme="igui"] .tabs [role="tab"] {
-  padding: 0.4rem 0.85rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-:root[data-theme="igui"] .tabs [role="tab"][aria-selected="true"] {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  box-shadow: none;
-}
-
-/* Selected rows: a solid accent block instead of a soft highlight. */
-:root[data-theme="igui"] :is(.theme-option:has(input:checked), .music-track-item[aria-current="true"]) {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
-  box-shadow: none;
-}
-
-:root[data-theme="igui"]
-  :is(.theme-option:has(input:checked), .music-track-item[aria-current="true"])
-  :is(.theme-option-hint, .theme-option-icon, .theme-option-check, .font-option-sample, .music-track-number, .music-track-meta, .music-track-length, .music-track-ext) {
-  border-color: currentColor;
-  color: inherit;
-}
-
-/* Type: heavy, uppercase headings and a dense clock. */
-:root[data-theme="igui"] :is(.setup-name input, .timer-name, .music-title, .resume-title) {
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-:root[data-theme="igui"] :is(.duration-label, .timer-phase, .settings-section-label, .music-source .sidebar-hint) {
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-:root[data-theme="igui"] :is(.duration-input, .timer-clock) {
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-:root[data-theme="igui"] .timer-controls {
-  /* Extra room for the 4px block shadows. */
-  gap: 1rem 1.1rem;
-}
-
-:root[data-theme="igui"] :is(input[type="range"], input[type="checkbox"]) {
-  accent-color: var(--color-accent);
 }
