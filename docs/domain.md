@@ -21,6 +21,7 @@ The user is the one in charge of settings his own time blocking.
 	- Selene
 	- Eos
 	- Igui
+	- Gruvbox
 
 ### 1. Time block System
 

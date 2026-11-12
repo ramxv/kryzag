@@ -12,7 +12,7 @@ Built with [Tauri 2](https://tauri.app), Rust, React and TypeScript.
 - **History.** Save or discard each finished session; past sessions are listed and can be cleared.
 - **Resume.** If Kryos closes mid-session, it offers to continue where you left off.
 - **Focus music.** Play your own music from a local folder. It plays only while you focus, pauses on breaks, and picks up new files automatically.
-- **Themes and fonts.** Helios, Selene, Eos and Igui, or follow the system, plus a choice of bundled fonts.
+- **Themes and fonts.** Helios, Selene, Eos, Igui and Gruvbox, or follow the system, plus a choice of bundled fonts.
 - **Zen mode.** Fullscreen with only the clock; press `Z` to toggle.
 
 ## Requirements

@@ -16,6 +16,8 @@ pub enum ThemeChoice {
     Eos,
     /// Dark forest green with a brutalist look (square, heavy, hard shadows).
     Igui,
+    /// The Gruvbox dark colours on a black background, with a yellow accent.
+    Gruvbox,
 }
 
 impl ThemeChoice {
@@ -26,9 +28,10 @@ impl ThemeChoice {
             "selene" => Ok(Self::Selene),
             "eos" => Ok(Self::Eos),
             "igui" => Ok(Self::Igui),
+            "gruvbox" => Ok(Self::Gruvbox),
             _ => Err(AppError::validation(
                 "preferences.invalid_theme",
-                "Choose Helios, Selene, Eos, Igui, or follow the system.",
+                "Choose Helios, Selene, Eos, Igui, Gruvbox, or follow the system.",
             )),
         }
     }
@@ -40,6 +43,7 @@ impl ThemeChoice {
             Self::Selene => "selene",
             Self::Eos => "eos",
             Self::Igui => "igui",
+            Self::Gruvbox => "gruvbox",
         }
     }
 }
@@ -112,6 +116,7 @@ mod tests {
             ThemeChoice::Selene,
             ThemeChoice::Eos,
             ThemeChoice::Igui,
+            ThemeChoice::Gruvbox,
         ] {
             assert_eq!(ThemeChoice::parse(choice.as_str()).unwrap(), choice);
         }

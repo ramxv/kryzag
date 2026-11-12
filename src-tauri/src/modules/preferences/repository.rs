@@ -100,6 +100,7 @@ mod tests {
             ThemeChoice::Selene,
             ThemeChoice::Eos,
             ThemeChoice::Igui,
+            ThemeChoice::Gruvbox,
             ThemeChoice::System,
         ] {
             save_theme(&connection, theme).unwrap();

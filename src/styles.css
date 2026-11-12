@@ -9,7 +9,7 @@
 
 /*
  * Design tokens. Every colour in the app comes from these variables, named as
- * shadcn/ui names them, and each theme (Helios, Selene, Eos, Igui) redefines
+ * shadcn/ui names them, and each theme (Helios, Selene, Eos, Igui, Gruvbox) redefines
  * them. `data-theme` on <html> picks the theme; "follow the system" resolves
  * to Helios (light) or Selene (dark).
  */
@@ -55,6 +55,20 @@
   --primary: #f4a089;
   --primary-foreground: #1b1420;
   --destructive: #ff8e98;
+}
+
+/* Gruvbox — the Gruvbox dark colours on a black background, yellow accent. */
+:root[data-theme="gruvbox"] {
+  color-scheme: dark;
+  --background: #000000;
+  --card: #1d2021;
+  --foreground: #ebdbb2;
+  --muted-foreground: #a89984;
+  --border: #32302f;
+  --border-strong: #665c54;
+  --primary: #fabd2f;
+  --primary-foreground: #1d2021;
+  --destructive: #fb4934;
 }
 
 /*

@@ -4,6 +4,7 @@ import {
   SunHorizonIcon,
   SunIcon,
   TreeEvergreenIcon,
+  VinylRecordIcon,
   type Icon,
 } from "@phosphor-icons/react";
 import type { FontChoice, ThemeChoice } from "./preferences.types";
@@ -14,6 +15,7 @@ export const THEMES: { value: ThemeChoice; label: string; hint: string; icon: Ic
   { value: "selene", label: "Selene", hint: "Cool dark", icon: MoonIcon },
   { value: "eos", label: "Eos", hint: "Dark dawn", icon: SunHorizonIcon },
   { value: "igui", label: "Igui", hint: "Brutalist forest", icon: TreeEvergreenIcon },
+  { value: "gruvbox", label: "Gruvbox", hint: "Retro on black", icon: VinylRecordIcon },
 ];
 
 /** `family` is the CSS variable from styles.css, used to preview the font. */
