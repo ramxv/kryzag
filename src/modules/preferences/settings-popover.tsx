@@ -9,22 +9,25 @@ import {
 import { Button } from "@/shared/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
-import { FONTS, THEMES } from "./preferences.options";
-import type { FontChoice, Preferences, ThemeChoice } from "./preferences.types";
+import { ACCENTS, FONTS, THEMES } from "./preferences.options";
+import type { AccentChoice, FontChoice, Preferences, ThemeChoice } from "./preferences.types";
 
 interface SettingsPopoverProps {
   preferences: Preferences;
   onTheme(theme: ThemeChoice): void;
+  onAccent(accent: AccentChoice): void;
   onFont(font: FontChoice): void;
 }
 
 /**
- * A gear button that opens the settings: theme, then font. The sections work
- * as an accordion and their headers show the current choice.
+ * A gear button that opens the settings: theme, the accent while Igui is the
+ * theme, then font. The sections work as an accordion and their headers show
+ * the current choice.
  */
-export function SettingsPopover({ preferences, onTheme, onFont }: SettingsPopoverProps) {
+export function SettingsPopover({ preferences, onTheme, onAccent, onFont }: SettingsPopoverProps) {
   const [section, setSection] = useState("");
   const theme = THEMES.find((option) => option.value === preferences.theme);
+  const accent = ACCENTS.find((option) => option.value === preferences.accent);
   const font = FONTS.find((option) => option.value === preferences.font);
 
   return (
@@ -60,6 +63,31 @@ export function SettingsPopover({ preferences, onTheme, onFont }: SettingsPopove
               ))}
             </RadioGroup>
           </Section>
+          {preferences.theme === "igui" && (
+            <Section id="accent" label="Accent" value={accent?.label}>
+              <RadioGroup
+                aria-label="Accent"
+                value={preferences.accent}
+                onValueChange={(value) => onAccent(value as AccentChoice)}
+              >
+                {ACCENTS.map(({ value, label, hint, color }) => (
+                  <RadioGroupItem
+                    key={value}
+                    value={value}
+                    leading={
+                      <span
+                        aria-hidden
+                        className="size-4 border-2 border-border-strong"
+                        style={{ backgroundColor: color }}
+                      />
+                    }
+                    label={label}
+                    hint={hint}
+                  />
+                ))}
+              </RadioGroup>
+            </Section>
+          )}
           <Section id="font" label="Font" value={font?.label}>
             <RadioGroup
               aria-label="Font"

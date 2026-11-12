@@ -2,10 +2,11 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::domain::{FontChoice, Preferences, ThemeChoice};
+use super::domain::{AccentChoice, FontChoice, Preferences, ThemeChoice};
 use crate::shared::error::AppError;
 
 const THEME_KEY: &str = "theme";
+const ACCENT_KEY: &str = "igui_accent";
 const ZEN_MODE_KEY: &str = "zen_mode";
 const FONT_KEY: &str = "font";
 
@@ -18,6 +19,13 @@ pub fn load(connection: &Connection) -> Result<Preferences, AppError> {
         Some(text) => ThemeChoice::parse(&text).unwrap_or_else(|_| {
             log::error!("unknown stored theme {text:?}; using the default");
             defaults.theme
+        }),
+    };
+    let accent = match read(connection, ACCENT_KEY)? {
+        None => defaults.accent,
+        Some(text) => AccentChoice::parse(&text).unwrap_or_else(|_| {
+            log::error!("unknown stored accent {text:?}; using the default");
+            defaults.accent
         }),
     };
     let font = match read(connection, FONT_KEY)? {
@@ -38,6 +46,7 @@ pub fn load(connection: &Connection) -> Result<Preferences, AppError> {
     };
     Ok(Preferences {
         theme,
+        accent,
         font,
         zen_mode,
     })
@@ -45,6 +54,10 @@ pub fn load(connection: &Connection) -> Result<Preferences, AppError> {
 
 pub fn save_theme(connection: &Connection, theme: ThemeChoice) -> Result<(), AppError> {
     write(connection, THEME_KEY, theme.as_str())
+}
+
+pub fn save_accent(connection: &Connection, accent: AccentChoice) -> Result<(), AppError> {
+    write(connection, ACCENT_KEY, accent.as_str())
 }
 
 pub fn save_font(connection: &Connection, font: FontChoice) -> Result<(), AppError> {
@@ -109,6 +122,16 @@ mod tests {
     }
 
     #[test]
+    fn accent_round_trip() {
+        let connection = open_in_memory();
+
+        for accent in AccentChoice::ALL {
+            save_accent(&connection, accent).unwrap();
+            assert_eq!(load(&connection).unwrap().accent, accent);
+        }
+    }
+
+    #[test]
     fn font_round_trip() {
         let connection = open_in_memory();
 
@@ -133,7 +156,7 @@ mod tests {
         let connection = open_in_memory();
         connection
             .execute(
-                "INSERT INTO preferences (key, value) VALUES ('theme', 'neon'), ('font', 'papyrus'), ('zen_mode', 'maybe')",
+                "INSERT INTO preferences (key, value) VALUES ('theme', 'neon'), ('igui_accent', 'plaid'), ('font', 'papyrus'), ('zen_mode', 'maybe')",
                 [],
             )
             .unwrap();
@@ -146,6 +169,7 @@ mod tests {
         let connection = open_in_memory();
         save_zen_mode(&connection, true).unwrap();
         save_font(&connection, FontChoice::Literata).unwrap();
+        save_accent(&connection, AccentChoice::Ember).unwrap();
 
         save_theme(&connection, ThemeChoice::Eos).unwrap();
 
@@ -153,6 +177,7 @@ mod tests {
             load(&connection).unwrap(),
             Preferences {
                 theme: ThemeChoice::Eos,
+                accent: AccentChoice::Ember,
                 font: FontChoice::Literata,
                 zen_mode: true
             }

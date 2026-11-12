@@ -56,7 +56,7 @@ export function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const { preferences, setTheme, setFont, toggleZen } = usePreferences(setError);
+  const { preferences, setTheme, setAccent, setFont, toggleZen } = usePreferences(setError);
   const timer = useTimer(setError);
   const presets = usePresets(setError);
   const music = useMusic(setError);
@@ -153,7 +153,12 @@ export function App() {
                 tab={libraryTab}
                 onTabChange={setLibraryTab}
                 actions={
-                  <SettingsPopover preferences={preferences} onTheme={setTheme} onFont={setFont} />
+                  <SettingsPopover
+                    preferences={preferences}
+                    onTheme={setTheme}
+                    onAccent={setAccent}
+                    onFont={setFont}
+                  />
                 }
                 presets={
                   <PresetList

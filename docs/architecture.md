@@ -261,7 +261,7 @@ Potential initial entities:
 | `study_sessions` | `id`, `config_id` (optional), `name_snapshot`, `focus_seconds_snapshot`, `break_seconds_snapshot`, `started_at`, `ended_at`, `status` | Snapshot configuration values so history remains accurate if a preset changes later. Saving stores the configuration, session name, and notes. |
 | `session_intervals` | `id`, `session_id`, `kind`, `started_at`, `ended_at`, `elapsed_seconds`, `status` | Supports repeated focus/break cycles and actual recorded time. |
 | `session_notes` | `session_id`, `notes_json` | Created by migration 0001 and now unused, because notes were removed from scope on 2026-11-10. It can be dropped by a later migration. |
-| `preferences` | `key`, `value` | For theme and Zen mode; typed accessors should validate values. |
+| `preferences` | `key`, `value` | For theme, Igui accent, font and Zen mode; typed accessors should validate values. |
 
 These are **architecture candidates**, not a finalized database schema. Do not enforce undecided behaviors through schema constraints prematurely. History, per `docs/domain.md` §2, is the list of past saved study sessions.
 

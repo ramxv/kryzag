@@ -1,4 +1,4 @@
-//! Typed preferences (`docs/domain.md` §0): theme, font and Zen mode.
+//! Typed preferences (`docs/domain.md` §0): theme, Igui accent, font and Zen mode.
 
 use serde::Serialize;
 
@@ -44,6 +44,52 @@ impl ThemeChoice {
             Self::Eos => "eos",
             Self::Igui => "igui",
             Self::Gruvbox => "gruvbox",
+        }
+    }
+}
+
+/// The accent colour of the Igui theme. It is kept while another theme is
+/// selected and has no effect there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum AccentChoice {
+    /// Lime green, Igui's original accent.
+    #[default]
+    Moss,
+    Ember,
+    Glacier,
+    Orchid,
+    Bone,
+}
+
+impl AccentChoice {
+    pub const ALL: [Self; 5] = [
+        Self::Moss,
+        Self::Ember,
+        Self::Glacier,
+        Self::Orchid,
+        Self::Bone,
+    ];
+
+    pub fn parse(text: &str) -> Result<Self, AppError> {
+        Self::ALL
+            .into_iter()
+            .find(|choice| choice.as_str() == text)
+            .ok_or_else(|| {
+                AppError::validation(
+                    "preferences.invalid_accent",
+                    "Choose one of the listed accent colours.",
+                )
+            })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Moss => "moss",
+            Self::Ember => "ember",
+            Self::Glacier => "glacier",
+            Self::Orchid => "orchid",
+            Self::Bone => "bone",
         }
     }
 }
@@ -100,6 +146,7 @@ impl FontChoice {
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     pub theme: ThemeChoice,
+    pub accent: AccentChoice,
     pub font: FontChoice,
     pub zen_mode: bool,
 }
@@ -131,6 +178,25 @@ mod tests {
     }
 
     #[test]
+    fn parses_every_accent_and_round_trips_text() {
+        for accent in AccentChoice::ALL {
+            assert_eq!(AccentChoice::parse(accent.as_str()).unwrap(), accent);
+            assert_eq!(
+                serde_json::to_value(accent).unwrap(),
+                serde_json::json!(accent.as_str())
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_accent_rejected() {
+        for text in ["", "Moss", "lime", "#b4e35b"] {
+            let error = AccentChoice::parse(text).unwrap_err();
+            assert_eq!(error.code(), "preferences.invalid_accent", "input {text:?}");
+        }
+    }
+
+    #[test]
     fn parses_every_font_and_round_trips_text() {
         for font in FontChoice::ALL {
             assert_eq!(FontChoice::parse(font.as_str()).unwrap(), font);
@@ -155,13 +221,19 @@ mod tests {
             Preferences::default(),
             Preferences {
                 theme: ThemeChoice::System,
+                accent: AccentChoice::Moss,
                 font: FontChoice::System,
                 zen_mode: false
             }
         );
         assert_eq!(
             serde_json::to_value(Preferences::default()).unwrap(),
-            serde_json::json!({ "theme": "system", "font": "system", "zenMode": false })
+            serde_json::json!({
+                "theme": "system",
+                "accent": "moss",
+                "font": "system",
+                "zenMode": false
+            })
         );
     }
 }

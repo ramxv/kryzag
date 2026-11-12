@@ -20,7 +20,7 @@ The user is the one in charge of settings his own time blocking.
 	- Helios
 	- Selene
 	- Eos
-	- Igui
+	- Igui (with a choice of accent colour)
 	- Gruvbox
 
 ### 1. Time block System

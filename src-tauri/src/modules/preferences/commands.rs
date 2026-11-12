@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use super::domain::{FontChoice, Preferences, ThemeChoice};
+use super::domain::{AccentChoice, FontChoice, Preferences, ThemeChoice};
 use super::repository;
 use crate::infrastructure::database::Database;
 use crate::shared::error::AppError;
@@ -22,6 +22,18 @@ pub fn preferences_set_theme(
     let theme = ThemeChoice::parse(&theme)?;
     let connection = database.connection()?;
     repository::save_theme(&connection, theme)?;
+    repository::load(&connection)
+}
+
+/// `accent` (the Igui theme's accent colour) is validated here, like `theme`.
+#[tauri::command]
+pub fn preferences_set_accent(
+    database: State<'_, Database>,
+    accent: String,
+) -> Result<Preferences, AppError> {
+    let accent = AccentChoice::parse(&accent)?;
+    let connection = database.connection()?;
+    repository::save_accent(&connection, accent)?;
     repository::load(&connection)
 }
 

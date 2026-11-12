@@ -6,21 +6,29 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "@fontsource-variable/literata/wght.css";
 import "@fontsource-variable/nunito/wght.css";
 import { errorMessage } from "@/shared/types/app-error";
-import { getPreferences, setFont, setTheme, setZenMode } from "./preferences.api";
-import type { FontChoice, Preferences, ThemeChoice } from "./preferences.types";
+import { getPreferences, setAccent, setFont, setTheme, setZenMode } from "./preferences.api";
+import type { AccentChoice, FontChoice, Preferences, ThemeChoice } from "./preferences.types";
 
-const DEFAULTS: Preferences = { theme: "system", font: "system", zenMode: false };
+const DEFAULTS: Preferences = {
+  theme: "system",
+  accent: "moss",
+  font: "system",
+  zenMode: false,
+};
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export interface PreferencesControl {
   preferences: Preferences;
   setTheme(theme: ThemeChoice): void;
+  /** Sets the Igui theme's accent colour. */
+  setAccent(accent: AccentChoice): void;
   setFont(font: FontChoice): void;
   toggleZen(): void;
 }
 
 /**
- * The saved preferences, applied to <html> as `data-theme` and `data-font`.
+ * The saved preferences, applied to <html> as `data-theme`, `data-accent` and
+ * `data-font`.
  * A change shows at once and reverts if Rust can't save it. `onError` must be
  * stable between renders.
  */
@@ -65,6 +73,13 @@ export function usePreferences(onError: (message: string) => void): PreferencesC
     return () => query.removeEventListener("change", follow);
   }, [theme]);
 
+  const accent = preferences?.accent;
+  useEffect(() => {
+    if (accent) {
+      document.documentElement.dataset.accent = accent;
+    }
+  }, [accent]);
+
   const font = preferences?.font;
   useEffect(() => {
     if (font) {
@@ -88,6 +103,10 @@ export function usePreferences(onError: (message: string) => void): PreferencesC
     preferences: preferences ?? DEFAULTS,
     setTheme: useCallback(
       (choice) => change({ theme: choice }, () => setTheme(choice), "Could not save the theme."),
+      [change],
+    ),
+    setAccent: useCallback(
+      (choice) => change({ accent: choice }, () => setAccent(choice), "Could not save the accent."),
       [change],
     ),
     setFont: useCallback(

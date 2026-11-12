@@ -72,9 +72,10 @@
 }
 
 /*
- * Igui — near-black with forest-green tints and a lime moss accent. Igui is
- * also brutalist: square corners, thick borders, solid offset shadows and no
- * easing. The shapes come from these tokens plus `igui:` classes.
+ * Igui — near-black with forest-green tints. Igui is also brutalist: square
+ * corners, thick borders, solid offset shadows and no easing. The shapes come
+ * from these tokens plus `igui:` classes. Its accent is a setting:
+ * <html data-accent> picks one, and lime moss is the default.
  */
 :root[data-theme="igui"] {
   color-scheme: dark;
@@ -84,9 +85,10 @@
   --muted-foreground: #8a9f8f;
   --border: #22332a;
   --border-strong: #c9dccd;
-  --primary: #b4e35b;
+  --primary: var(--accent-moss);
   --primary-foreground: #060907;
   --destructive: #ff7a59;
+  --hard-shadow-color: #4a7558;
 
   --radius-tile: 0;
   --radius-card: 0;
@@ -95,6 +97,26 @@
   --radius-badge: 0;
   --radius-pill: 0;
   --ease: 0s;
+}
+
+:root[data-theme="igui"][data-accent="ember"] {
+  --primary: var(--accent-ember);
+  --hard-shadow-color: #7d4a2b;
+}
+
+:root[data-theme="igui"][data-accent="glacier"] {
+  --primary: var(--accent-glacier);
+  --hard-shadow-color: #2f6672;
+}
+
+:root[data-theme="igui"][data-accent="orchid"] {
+  --primary: var(--accent-orchid);
+  --hard-shadow-color: #704066;
+}
+
+:root[data-theme="igui"][data-accent="bone"] {
+  --primary: var(--accent-bone);
+  --hard-shadow-color: #6c6a5b;
 }
 
 /* Before React applies a theme, follow the OS like "system" does. */
@@ -116,7 +138,13 @@
 :root {
   /* Hover and state transitions: `duration-(--ease)`. Igui turns them off. */
   --ease: 160ms;
-  --hard-shadow-color: #4a7558;
+
+  /* Igui's accent choices; Settings shows them as swatches. */
+  --accent-moss: #b4e35b;
+  --accent-ember: #ff9a4d;
+  --accent-glacier: #6fd8e8;
+  --accent-orchid: #ee8fd0;
+  --accent-bone: #ece6d2;
 
   /* Font stacks; <html data-font> picks one (set in Settings). */
   --font-system:
