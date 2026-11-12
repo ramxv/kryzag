@@ -9,7 +9,27 @@ use modules::preferences::commands as preferences;
 use modules::presets::commands as presets;
 use modules::sessions::commands as sessions;
 use modules::timer::commands as timer;
+use std::path::{Path, PathBuf};
+
 use tauri::Manager;
+
+/// File name of the SQLite database.
+const DATABASE_FILE: &str = "kryos.sqlite";
+
+/// Where the database lives. Development builds keep it in the project's
+/// `data/` folder (gitignored) so it's easy to inspect and reset; release
+/// builds use the OS app-data folder, since an installed app has no project
+/// folder.
+fn database_path(app: &tauri::App) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if cfg!(debug_assertions) {
+        let project = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .ok_or("src-tauri has no parent folder")?;
+        Ok(project.join("data").join(DATABASE_FILE))
+    } else {
+        Ok(app.path().app_data_dir()?.join(DATABASE_FILE))
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -19,7 +39,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(timer::new_shared_timer())
         .setup(|app| {
-            let db_path = app.path().app_data_dir()?.join("kryos.db");
+            let db_path = database_path(app)?;
             let database = Database::open(&db_path).inspect_err(|_| {
                 log::error!("could not open the database at {}", db_path.display());
             })?;
