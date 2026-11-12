@@ -164,7 +164,7 @@ mod tests {
         let connection = open_in_memory();
         let before = list(&connection).unwrap();
 
-        let error = save(&connection, "Classic", 1500, 300, NOW).unwrap_err();
+        let error = save(&connection, "Classic Pomodoro", 1500, 300, NOW).unwrap_err();
 
         assert_eq!(error.code(), "preset.duplicate");
         assert_eq!(list(&connection).unwrap(), before);
@@ -236,7 +236,7 @@ mod tests {
         let connection = open_in_memory();
         let before = list(&connection).unwrap();
 
-        // Classic is the seeded suggestion with id 1.
+        // Classic Pomodoro is the seeded suggestion with id 1.
         let error = update(&connection, 1, "My Classic", 1800, 300).unwrap_err();
 
         assert_eq!(error.code(), "preset.suggested_read_only");
@@ -248,8 +248,8 @@ mod tests {
         let connection = open_in_memory();
         let math = save(&connection, "Math", 1500, 300, NOW).unwrap();
 
-        // Same values as the suggested Classic.
-        let error = update(&connection, math.id, "Classic", 1500, 300).unwrap_err();
+        // Same values as the suggested Classic Pomodoro.
+        let error = update(&connection, math.id, "Classic Pomodoro", 1500, 300).unwrap_err();
 
         assert_eq!(error.code(), "preset.duplicate");
         assert_eq!(user_presets(&connection), vec![math]);

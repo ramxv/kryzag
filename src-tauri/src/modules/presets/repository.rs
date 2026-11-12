@@ -200,7 +200,7 @@ mod tests {
                 ("Mine".to_owned(), ConfigSource::User),
                 ("Suggested".to_owned(), ConfigSource::Suggested),
                 // Seeded by migration 0002 with an older created_at.
-                ("Classic".to_owned(), ConfigSource::Suggested),
+                ("Classic Pomodoro".to_owned(), ConfigSource::Suggested),
             ]
         );
     }
@@ -222,7 +222,7 @@ mod tests {
             .collect();
         assert_eq!(
             classic,
-            vec![("Classic", 1500, 300, ConfigSource::Suggested)]
+            vec![("Classic Pomodoro", 1500, 300, ConfigSource::Suggested)]
         );
     }
 
@@ -244,7 +244,7 @@ mod tests {
             .map(|preset| preset.config.name().to_owned())
             .collect();
 
-        assert_eq!(suggested, vec!["Classic"]);
+        assert_eq!(suggested, vec!["Classic Pomodoro"]);
         drop(database);
         std::fs::remove_dir_all(&dir).unwrap();
     }

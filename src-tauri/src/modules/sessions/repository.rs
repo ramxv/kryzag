@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn deleting_the_preset_keeps_the_session() {
         let mut connection = open_in_memory();
-        // The seeded Classic preset has id 1.
+        // The seeded Classic Pomodoro preset has id 1.
         let id = save(&mut connection, &record(Some(1))).unwrap();
 
         connection
