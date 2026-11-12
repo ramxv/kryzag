@@ -1,7 +1,50 @@
-# Tauri + Vanilla TS
+# Kryos
 
-This template should help get you started developing with Tauri in vanilla HTML, CSS and Typescript.
+A desktop study timer. Set a focus and break length, start a session, and Kryos keeps time, tells you when focus ends, and saves your sessions to a history.
 
-## Recommended IDE Setup
+Built with [Tauri 2](https://tauri.app), Rust and vanilla TypeScript.
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## Features
+
+- **Focus and break cycles.** Focus must be longer than the break. When focus ends you get a notification and a sound, then a 10-second countdown into the break.
+- **Pause, reset and skip.** Pause or reset the current interval, skip a break, or end the session at any time.
+- **Presets.** Save time blocks you use often, or start from the suggested Classic Pomodoro (25/5). Presets can be edited and deleted.
+- **History.** Save or discard each finished session; past sessions are listed and can be cleared.
+- **Resume.** If Kryos closes mid-session, it offers to continue where you left off.
+- **Focus music.** Play your own music from a local folder. It plays only while you focus, pauses on breaks, and picks up new files automatically.
+- **Themes and fonts.** Helios, Selene, Eos and Igui, or follow the system, plus a choice of bundled fonts.
+- **Zen mode.** Fullscreen with only the clock; press `Z` to toggle.
+
+## Requirements
+
+- [Rust](https://www.rust-lang.org/tools/install) and [Bun](https://bun.sh)
+- The [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS
+- On Linux: ALSA (`alsa-lib`) for sound and a notification daemon for alerts
+
+## Development
+
+```sh
+bun install          # install frontend dependencies
+bun run tauri dev    # run the app
+bun run tauri build  # build an installable bundle
+```
+
+Checks:
+
+```sh
+bun run build                                       # type check and build the frontend
+cargo test --manifest-path src-tauri/Cargo.toml     # Rust tests
+cargo fmt --manifest-path src-tauri/Cargo.toml      # format Rust
+```
+
+## Data
+
+Everything is stored locally in a SQLite database. Nothing is sent over the network.
+
+In development, the database is `data/kryos.sqlite` in the project folder. It is gitignored; delete it to start fresh.
+
+## Project layout
+
+- `src/` — the frontend, one folder per feature in `src/modules/`
+- `src-tauri/` — the Rust backend: feature modules in `src/modules/`, and adapters (database, audio, notifications, folder watching) in `src/infrastructure/`
+- `docs/` — the domain rules (`domain.md`) and architecture (`architecture.md`)
