@@ -1,6 +1,6 @@
-import { IconContext, MusicNotesIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
+import { IconContext, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { useCallback, useState } from "react";
-import { MusicPanel } from "@/modules/music/music-panel";
+import { MusicCard } from "@/modules/music/music-card";
 import { useMusic } from "@/modules/music/use-music";
 import { SettingsPopover } from "@/modules/preferences/settings-popover";
 import { usePreferences } from "@/modules/preferences/use-preferences";
@@ -28,7 +28,6 @@ import { isTimed, type TimerAction } from "@/modules/timer/timer.view";
 import { useSetupForm } from "@/modules/timer/use-setup-form";
 import { useTimer } from "@/modules/timer/use-timer";
 import { useStoredFlag } from "@/shared/hooks/use-stored-flag";
-import { cn } from "@/shared/lib/utils";
 import { Sidebar, SidebarToggle } from "@/shared/ui/sidebar";
 import { LibrarySidebar, type LibraryTab } from "./library-sidebar";
 
@@ -48,9 +47,9 @@ const ACTIONS: Record<TimerAction, () => Promise<TimerSnapshot>> = {
 const ICONS = { weight: "light", size: "1.25rem" } as const;
 
 /**
- * The composition root. The timer fills the screen; the left sidebar
- * (presets, history, settings) shows while choosing a session, and the right
- * one (music) shows in every state. Feature modules don't know about each
+ * The composition root. The timer fills the screen; the sidebar (presets,
+ * history, settings) shows while choosing a session, and the music card
+ * floats at the top in every state. Feature modules don't know about each
  * other: this component connects them.
  */
 export function App() {
@@ -65,7 +64,6 @@ export function App() {
   // Kept here so the tab survives a session, when the sidebar is not shown.
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("presets");
   const [libraryCollapsed, toggleLibrary] = useStoredFlag("kryos.sidebarCollapsed");
-  const [musicCollapsed, toggleMusic] = useStoredFlag("kryos.musicSidebarCollapsed");
 
   const snapshot = timer.reading?.snapshot ?? null;
   // The launch prompt to resume an interrupted session replaces the setup form.
@@ -171,7 +169,11 @@ export function App() {
           </>
         )}
 
-        <main className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center">
+        {/* Top padding keeps the content clear of the floating music card. */}
+        <main className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-6 pt-24 pb-8 text-center">
+          {/* In Zen mode the music card fades with the other controls and
+              comes back on activity. */}
+          <MusicCard music={music} hidden={controlsHidden} />
           {timer.pending && (
             <ResumePrompt
               pending={timer.pending}
@@ -204,30 +206,6 @@ export function App() {
             {notice}
           </p>
         </main>
-
-        {/* In Zen mode the music sidebar fades with the other controls and
-            comes back on activity, without moving the clock. */}
-        <SidebarToggle
-          side="right"
-          name="music"
-          icon={<MusicNotesIcon />}
-          collapsed={musicCollapsed}
-          aria-controls="music-sidebar"
-          className={cn(
-            "transition-opacity duration-200",
-            controlsHidden && "pointer-events-none opacity-0",
-          )}
-          onClick={toggleMusic}
-        />
-        <Sidebar
-          id="music-sidebar"
-          side="right"
-          aria-label="Music"
-          collapsed={musicCollapsed}
-          className={cn(controlsHidden && "pointer-events-none opacity-0")}
-        >
-          <MusicPanel music={music} />
-        </Sidebar>
       </div>
     </IconContext.Provider>
   );

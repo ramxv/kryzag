@@ -13,10 +13,7 @@ interface TrackListProps {
 /** Every track in the folder; picking one plays it. */
 export function TrackList({ tracks, current, playing, onSelect }: TrackListProps) {
   return (
-    <ol
-      aria-label="Tracks"
-      className="-mt-3 min-h-0 flex-1 overflow-y-auto pb-5 [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
-    >
+    <ol aria-label="Tracks">
       {tracks.map((track, index) => {
         const isCurrent = index === current;
         const length = formatLength(track.durationSeconds);
