@@ -12,7 +12,7 @@ export const THEMES: { value: ThemeChoice; label: string; hint: string; icon: Ic
   { value: "system", label: "System", hint: "Match your OS", icon: DesktopIcon },
   { value: "helios", label: "Helios", hint: "Warm light", icon: SunIcon },
   { value: "selene", label: "Selene", hint: "Cool dark", icon: MoonIcon },
-  { value: "eos", label: "Eos", hint: "Soft dawn", icon: SunHorizonIcon },
+  { value: "eos", label: "Eos", hint: "Dark dawn", icon: SunHorizonIcon },
   { value: "igui", label: "Igui", hint: "Brutalist forest", icon: TreeEvergreenIcon },
 ];
 

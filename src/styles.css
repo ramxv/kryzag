@@ -43,18 +43,18 @@
   --destructive: #ff8f86;
 }
 
-/* Eos — dawn: rose and peach with a terracotta accent. */
+/* Eos — dawn: a plum sky before sunrise with a peach glow as the accent. */
 :root[data-theme="eos"] {
-  color-scheme: light;
-  --background: #fbefeb;
-  --card: #fff8f5;
-  --foreground: #3b2a2d;
-  --muted-foreground: #7e6167;
-  --border: #efd9d2;
-  --border-strong: #d6b2a8;
-  --primary: #b0544a;
-  --primary-foreground: #fff8f5;
-  --destructive: #9f2a2f;
+  color-scheme: dark;
+  --background: #1b1420;
+  --card: #251b2b;
+  --foreground: #f4e6e1;
+  --muted-foreground: #b39aa3;
+  --border: #37293d;
+  --border-strong: #5c465f;
+  --primary: #f4a089;
+  --primary-foreground: #1b1420;
+  --destructive: #ff8e98;
 }
 
 /*
