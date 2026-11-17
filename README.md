@@ -1,8 +1,14 @@
 # Kryos
 
-A desktop study timer. Set a focus and break length, start a session, and Kryos keeps time, tells you when focus ends, and saves your sessions to a history.
+## Description
+
+Kryos is a study app whose main purpose is to track your study time, following the principle of the Pomodoro Technique. However, it doesn't strictly follow the classic 25/5 structure: you set your own time blocks.
 
 Built with [Tauri 2](https://tauri.app), Rust, React and TypeScript.
+
+## Philosophy
+
+A minimal, simple, useful and non-distracting study app.
 
 ## Features
 
