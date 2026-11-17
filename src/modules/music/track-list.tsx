@@ -10,10 +10,13 @@ interface TrackListProps {
   onSelect(index: number): void;
 }
 
-/** Every track in the folder; picking one plays it. */
+/**
+ * Every track in the folder; picking one plays it. Rows have a fixed height
+ * so the list shows four at a time and scrolls past that.
+ */
 export function TrackList({ tracks, current, playing, onSelect }: TrackListProps) {
   return (
-    <ol aria-label="Tracks">
+    <ol aria-label="Tracks" className="max-h-52 overflow-y-auto overscroll-contain">
       {tracks.map((track, index) => {
         const isCurrent = index === current;
         const length = formatLength(track.durationSeconds);
@@ -24,7 +27,7 @@ export function TrackList({ tracks, current, playing, onSelect }: TrackListProps
               aria-current={isCurrent || undefined}
               title={describeTrack(track, { artist: false })}
               className={cn(
-                "flex w-full items-center gap-3 rounded-control px-3 py-[0.45rem] text-left text-sm transition-colors duration-(--ease)",
+                "flex h-13 w-full items-center gap-3 rounded-control px-3 text-left focus-visible:-outline-offset-2 text-sm transition-colors duration-(--ease)",
                 isCurrent
                   ? "bg-card font-medium text-foreground shadow-[inset_0_0_0_1px_var(--border)] igui:bg-primary igui:text-primary-foreground igui:shadow-none"
                   : "text-muted-foreground hover:bg-card hover:text-foreground",
