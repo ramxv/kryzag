@@ -28,3 +28,6 @@ dist-ssr
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# Kryos uses Bun (bun.lock); ignore pnpm's lockfile if pnpm is run by mistake
+pnpm-lock.yaml
