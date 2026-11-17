@@ -1,5 +1,5 @@
 import { IconContext, SidebarSimpleIcon } from "@phosphor-icons/react";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { MusicCard } from "@/modules/music/music-card";
 import { useMusic } from "@/modules/music/use-music";
 import { SettingsPopover } from "@/modules/preferences/settings-popover";
@@ -61,6 +61,7 @@ export function App() {
   const presets = usePresets(setError);
   const music = useMusic(setError);
   const form = useSetupForm();
+  const nameInput = useRef<HTMLInputElement>(null);
   // Kept here so the tab survives a session, when the sidebar is not shown.
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("presets");
   const [libraryCollapsed, toggleLibrary] = useStoredFlag("kryos.sidebarCollapsed");
@@ -165,6 +166,10 @@ export function App() {
                     presets={presets.list}
                     selectedId={matching?.id ?? null}
                     onPick={form.fill}
+                    onNew={() => {
+                      form.reset();
+                      nameInput.current?.focus();
+                    }}
                     onUpdate={updatePreset}
                     onDelete={(preset) => presets.remove(preset.id)}
                   />
@@ -192,7 +197,14 @@ export function App() {
               }}
             />
           )}
-          {choosing && <SetupForm form={form} saveAllowed={request !== null && !matching} onStart={start} />}
+          {choosing && (
+            <SetupForm
+              form={form}
+              saveAllowed={request !== null && !matching}
+              onStart={start}
+              nameRef={nameInput}
+            />
+          )}
           {sessionShown && timer.reading && (
             <RunView
               reading={timer.reading}

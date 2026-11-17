@@ -38,6 +38,8 @@ export interface SetupForm {
   setSave(save: boolean): void;
   /** Replaces the form values, e.g. when a preset is picked. */
   fill(values: StartTimerRequest): void;
+  /** Starts over: an empty name and the default durations. */
+  reset(): void;
 }
 
 /** The setup form's state. It lives above the form so presets can fill it. */
@@ -81,5 +83,10 @@ export function useSetupForm(): SetupForm {
     setSave(false);
   }, []);
 
-  return { values, save, validation, setName, setDuration, step, normalize, setSave, fill };
+  const reset = useCallback(() => {
+    setValues({ ...DEFAULTS, name: "" });
+    setSave(false);
+  }, []);
+
+  return { values, save, validation, setName, setDuration, step, normalize, setSave, fill, reset };
 }
