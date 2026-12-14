@@ -114,6 +114,7 @@ mod tests {
             ThemeChoice::Eos,
             ThemeChoice::Igui,
             ThemeChoice::Gruvbox,
+            ThemeChoice::Kryeohs,
             ThemeChoice::System,
         ] {
             save_theme(&connection, theme).unwrap();

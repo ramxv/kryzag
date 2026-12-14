@@ -25,7 +25,7 @@ Kryzag is a working study timer with configurable focus/break intervals: a Tauri
 - **Frontend layers**: generic components in `src/shared/ui/` (shadcn/ui style: Radix primitives, `cva` variants, `cn()`); feature modules hold hooks (`use-*.ts`, state and API calls), pure helpers (`*.view.ts`) and presentational components; `src/app/` composes the modules. No router and no global state library.
 - **Timer**: measure time with a monotonic clock, not decremented ticks. In tests, use explicit timestamps or mocked time, never real sleeps. States: Idle → Focus → TransitionCountdown (10s) → Break → AwaitingDecision → (continue → Focus) | SaveOrDiscard → End.
 - **Terminology**: keep *time-block configuration (preset)*, *study session* and *interval* as separate concepts. History rows snapshot the configuration values so they stay accurate after a preset is edited.
-- **Themes** (Helios, Selene, Eos, Igui, Gruvbox) are CSS variable token sets in `src/styles.css`, named as shadcn/ui names them. Helios is the only light theme. Igui's accent colour is a saved preference applied as `data-accent`. Igui also restyles shapes (square, heavy borders, hard shadows): it zeroes the radius tokens and components add `igui:` Tailwind classes. Zen mode hides UI and never changes timer semantics.
+- **Themes** (Eos, Gruvbox, Helios, Igui, Kryeohs, Selene) are CSS variable token sets in `src/styles.css`, named as shadcn/ui names them. Helios is the only light theme. Igui's accent colour is a saved preference applied as `data-accent`. Igui also restyles shapes (square, heavy borders, hard shadows): it zeroes the radius tokens and components add `igui:` Tailwind classes. Zen mode hides UI and never changes timer semantics.
 
 ## Domain Rules to Respect
 

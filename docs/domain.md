@@ -17,11 +17,12 @@ The user is the one in charge of settings his own time blocking.
 - Zen mode option.
 - Focus music: plays the user's own music from a local folder while they focus, and pauses on breaks.
 - Themes:
-	- Helios
-	- Selene
 	- Eos
-	- Igui (with a choice of accent colour)
 	- Gruvbox
+	- Helios
+	- Igui (with a choice of accent colour)
+	- Kryeohs
+	- Selene
 
 ### 1. Time block System
 

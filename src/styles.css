@@ -9,8 +9,8 @@
 
 /*
  * Design tokens. Every colour in the app comes from these variables, named as
- * shadcn/ui names them, and each theme (Helios, Selene, Eos, Igui, Gruvbox) redefines
- * them. `data-theme` on <html> picks the theme; "follow the system" resolves
+ * shadcn/ui names them, and each theme (Helios, Selene, Eos, Igui, Gruvbox,
+ * Kryeohs) redefines them. `data-theme` on <html> picks the theme; "follow the system" resolves
  * to Helios (light) or Selene (dark).
  */
 
@@ -69,6 +69,24 @@
   --primary: #fabd2f;
   --primary-foreground: #1d2021;
   --destructive: #fb4934;
+}
+
+/*
+ * Kryeohs — a calm apocalypse: nature reclaiming the ruins. Shadowed forest,
+ * moss over weathered concrete, fog and pale sunlight; lichen green is the
+ * accent. Nothing is pure black, pure white or vividly green.
+ */
+:root[data-theme="kryeohs"] {
+  color-scheme: dark;
+  --background: #161e19; /* obsidian forest */
+  --card: #29392f; /* dark pine */
+  --foreground: #dfe4cf; /* pale sunlight */
+  --muted-foreground: #8eaa9c; /* atmospheric sage */
+  --border: #465840; /* weathered fern */
+  --border-strong: #697c45; /* moss green */
+  --primary: #9bae65; /* lichen green */
+  --primary-foreground: #161e19;
+  --destructive: #e0957a; /* oxidised metal */
 }
 
 /*

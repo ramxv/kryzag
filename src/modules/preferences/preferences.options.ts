@@ -1,4 +1,5 @@
 import {
+  CloudFogIcon,
   DesktopIcon,
   MoonIcon,
   SunHorizonIcon,
@@ -11,11 +12,12 @@ import type { AccentChoice, FontChoice, ThemeChoice } from "./preferences.types"
 
 export const THEMES: { value: ThemeChoice; label: string; hint: string; icon: Icon }[] = [
   { value: "system", label: "System", hint: "Match your OS", icon: DesktopIcon },
-  { value: "helios", label: "Helios", hint: "Warm light", icon: SunIcon },
-  { value: "selene", label: "Selene", hint: "Cool dark", icon: MoonIcon },
   { value: "eos", label: "Eos", hint: "Dark dawn", icon: SunHorizonIcon },
-  { value: "igui", label: "Igui", hint: "Brutalist forest", icon: TreeEvergreenIcon },
   { value: "gruvbox", label: "Gruvbox", hint: "Retro on black", icon: VinylRecordIcon },
+  { value: "helios", label: "Helios", hint: "Warm light", icon: SunIcon },
+  { value: "igui", label: "Igui", hint: "Brutalist forest", icon: TreeEvergreenIcon },
+  { value: "kryeohs", label: "Kryeohs", hint: "Calm apocalypse", icon: CloudFogIcon },
+  { value: "selene", label: "Selene", hint: "Cool dark", icon: MoonIcon },
 ];
 
 /** Igui's accents. `color` is the CSS variable from styles.css, for the swatch. */

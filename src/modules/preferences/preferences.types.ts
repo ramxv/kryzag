@@ -1,5 +1,5 @@
 /** Mirrors `Preferences` in `src-tauri/src/modules/preferences/domain.rs`. */
-export type ThemeChoice = "system" | "helios" | "selene" | "eos" | "igui" | "gruvbox";
+export type ThemeChoice = "system" | "helios" | "selene" | "eos" | "igui" | "gruvbox" | "kryeohs";
 
 /** Mirrors `AccentChoice`: the Igui theme's accent colour. */
 export type AccentChoice = "moss" | "ember" | "glacier" | "orchid" | "bone";

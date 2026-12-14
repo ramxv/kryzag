@@ -18,7 +18,7 @@ A minimal, simple, useful and non-distracting study app.
 - **History.** Save or discard each finished session; past sessions are listed and can be cleared.
 - **Resume.** If Kryzag closes mid-session, it offers to continue where you left off.
 - **Focus music.** Play your own music from a local folder. It plays only while you focus, pauses on breaks, and picks up new files automatically.
-- **Themes and fonts.** Helios, Selene, Eos, Igui (with a choice of accent colour) and Gruvbox, or follow the system, plus a choice of bundled fonts.
+- **Themes and fonts.** Eos, Gruvbox, Helios, Igui (with a choice of accent colour), Kryeohs and Selene, or follow the system, plus a choice of bundled fonts.
 - **Zen mode.** Fullscreen with only the clock; press `Z` to toggle.
 
 ## Requirements
