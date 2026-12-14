@@ -6,7 +6,7 @@ Before making changes, look up project information in `docs/` and read the docum
 
 ## Project Structure & Module Organization
 
-Kryos is a Tauri 2 desktop application with a React and TypeScript frontend and a Rust backend.
+Kryzag is a Tauri 2 desktop application with a React and TypeScript frontend and a Rust backend.
 
 - `src/main.tsx` mounts the React app; `src/app/` composes the feature modules in `src/modules/`.
 - `src/shared/ui/` holds the shadcn/ui-style components; `src/styles.css` is the Tailwind entry and defines the theme tokens.

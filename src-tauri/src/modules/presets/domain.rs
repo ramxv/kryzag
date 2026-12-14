@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::shared::error::AppError;
 
-/// Where a configuration came from: shipped by Kryos or created by the user.
+/// Where a configuration came from: shipped by Kryzag or created by the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ConfigSource {

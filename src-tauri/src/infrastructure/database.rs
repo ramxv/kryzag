@@ -142,8 +142,8 @@ mod tests {
 
     #[test]
     fn reopen_is_idempotent() {
-        let dir = std::env::temp_dir().join(format!("kryos-db-test-{}", std::process::id()));
-        let path = dir.join("nested").join("kryos.db");
+        let dir = std::env::temp_dir().join(format!("kryzag-db-test-{}", std::process::id()));
+        let path = dir.join("nested").join("kryzag.db");
         let _ = fs::remove_dir_all(&dir);
 
         {

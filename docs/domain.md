@@ -1,8 +1,8 @@
-# Kryos - Study App
+# Kryzag - Study App
 
 ## Description
 
-Kryos is a study app whose main purpose is to track time for studying, following the pomodoro technique principle. However, is not strictly following the classic 25/5 structure.
+Kryzag is a study app whose main purpose is to track time for studying, following the pomodoro technique principle. However, is not strictly following the classic 25/5 structure.
 The user is the one in charge of settings his own time blocking.
 
 ## Filosofy
@@ -11,7 +11,7 @@ The user is the one in charge of settings his own time blocking.
 
 ## Business rules
 
-### 0. Kryos General App Rules
+### 0. Kryzag General App Rules
 
 - Always open the app maximized.
 - Zen mode option.
@@ -53,7 +53,7 @@ The user is the one in charge of settings his own time blocking.
 		- It's saved: the time block configuration and the session name.
 	- Does a session need to finish an entire focus/break cycle to count as completed?
 		- Yes.
-	- What happens when Kryos is closed during a running session?
+	- What happens when Kryzag is closed during a running session?
 		- It'll save the last time configuration and ask the user if he wants to continue the last session or start a new one.
 	- Can the user skip a break?
 		- Yes. if it feels like to skip it, its available that possibility too.

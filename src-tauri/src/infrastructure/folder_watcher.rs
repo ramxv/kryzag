@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn reports_a_new_file_in_a_subfolder() {
-        let folder = std::env::temp_dir().join(format!("kryos-watch-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("kryzag-watch-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("album")).unwrap();
         let (sender, receiver) = mpsc::channel();

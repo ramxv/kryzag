@@ -1,4 +1,4 @@
--- The session in progress, persisted so it can be resumed after Kryos closes
+-- The session in progress, persisted so it can be resumed after Kryzag closes
 -- (docs/domain.md §1 edge cases). At most one row.
 
 CREATE TABLE active_session (

@@ -8,7 +8,7 @@ interface ResumePromptProps {
   onStartNew(): void;
 }
 
-/** Shown at launch when Kryos closed mid-session: resume it or start fresh. */
+/** Shown at launch when Kryzag closed mid-session: resume it or start fresh. */
 export function ResumePrompt({ pending, onContinue, onStartNew }: ResumePromptProps) {
   return (
     <div className="flex flex-col items-center gap-3">

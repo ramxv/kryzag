@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Kryos",
+  "productName": "Kryzag",
   "version": "0.1.0",
-  "identifier": "io.github.ramxv.kryos",
+  "identifier": "io.github.ramxv.kryzag",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Kryos",
+        "title": "Kryzag",
         "maximized": true,
         "width": 800,
         "height": 600

@@ -70,7 +70,7 @@ pub struct IntervalRow {
     pub outcome: IntervalOutcome,
 }
 
-/// An in-progress session as persisted, so it can be resumed after Kryos
+/// An in-progress session as persisted, so it can be resumed after Kryzag
 /// closes. Wall-clock text is only used to keep the session's history accurate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -397,7 +397,7 @@ impl<C: Clock> TimerService<C> {
         if saved.version != ACTIVE_SESSION_VERSION {
             return Err(AppError::validation(
                 "active_session.unsupported",
-                "The previous session was saved by another version of Kryos.",
+                "The previous session was saved by another version of Kryzag.",
             ));
         }
         let config = TimeBlockConfig::new(
@@ -1027,7 +1027,7 @@ mod persistence_tests {
     #[test]
     fn restored_session_keeps_its_history_when_saved() {
         let (mut service, clock) = started();
-        // Focus 20s, countdown 10s, then 3s into the break, then Kryos closes.
+        // Focus 20s, countdown 10s, then 3s into the break, then Kryzag closes.
         clock.advance(20 * SEC + 10 * SEC + 3 * SEC);
         let session = service.active_session().unwrap();
         assert_eq!(session.phase, ResumePhase::Break);

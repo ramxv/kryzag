@@ -1,8 +1,8 @@
-# Kryos Architecture
+# Kryzag Architecture
 
 ## Overview
 
-Kryos is a minimal, non-distracting desktop study application for configurable focus and break intervals. It draws inspiration from the Pomodoro technique but does **not** enforce a fixed 25/5 schedule. Users define their own time-block configurations.
+Kryzag is a minimal, non-distracting desktop study application for configurable focus and break intervals. It draws inspiration from the Pomodoro technique but does **not** enforce a fixed 25/5 schedule. Users define their own time-block configurations.
 
 **Technology stack**
 
@@ -11,7 +11,7 @@ Kryos is a minimal, non-distracting desktop study application for configurable f
 - Backend: Rust
 - Local persistence: SQLite
 
-**Architectural style:** modular monolith. Kryos ships as one desktop application while its code is organized into feature modules with explicit responsibilities and controlled dependencies. Avoid separate services, additional Rust crates, dependency injection frameworks, and abstractions without a concrete use case.
+**Architectural style:** modular monolith. Kryzag ships as one desktop application while its code is organized into feature modules with explicit responsibilities and controlled dependencies. Avoid separate services, additional Rust crates, dependency injection frameworks, and abstractions without a concrete use case.
 
 **Guiding principles**
 
@@ -28,7 +28,7 @@ Use distinct names for three different things:
 
 | Concept | Meaning |
 | --- | --- |
-| **Time-block configuration (preset)** | A reusable name and focus/break duration pair, either suggested by Kryos or created by the user. |
+| **Time-block configuration (preset)** | A reusable name and focus/break duration pair, either suggested by Kryzag or created by the user. |
 | **Study session** | One execution of a selected configuration. It can contain repeated focus/break cycles. |
 | **Interval** | A single focus or break segment within a study session. |
 
@@ -39,8 +39,8 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - Focus duration is strictly greater than break duration.
 - Users configure their own focus/break durations; suggestions are optional starting points.
 - Each cycle starts with a focus interval followed by a break interval.
-- When focus finishes, Kryos emits a notification and sound, then begins a 10-second transition countdown before the break starts automatically.
-- When a break finishes, Kryos asks whether the user wants to continue.
+- When focus finishes, Kryzag emits a notification and sound, then begins a 10-second transition countdown before the break starts automatically.
+- When a break finishes, Kryzag asks whether the user wants to continue.
 - Continuing starts another cycle with the original focus/break durations.
 - Declining prompts the user to save or discard the session.
 - Session notes are out of scope (removed 2026-11-10).
@@ -51,8 +51,8 @@ For example, a user saves a configuration named **Math Study** with a 50-minute 
 - The user may skip a break.
 - A session counts as completed only after a full focus/break cycle.
 - Saving a session stores the time-block configuration and the session name.
-- If Kryos closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
-- Kryos exposes a history of past saved study sessions; saved and suggested configurations are offered as presets in the setup screen.
+- If Kryzag closes during a running session, it saves the last time configuration and, on next launch, asks whether to continue that session or start a new one.
+- Kryzag exposes a history of past saved study sessions; saved and suggested configurations are offered as presets in the setup screen.
 - The application opens maximized and provides Zen mode and five themes: **Helios**, **Selene**, **Eos**, **Igui**, and **Gruvbox**.
 
 ## High-Level Architecture
@@ -85,7 +85,7 @@ The TypeScript UI sends explicit commands to Rust and receives state updates. Ru
 ## Project Structure
 
 ```text
-kryos/
+kryzag/
 ├── index.html
 ├── package.json
 ├── src/
@@ -169,7 +169,7 @@ src/modules/timer/
 
 **Layers**
 
-- **`shared/ui/`** holds small, generic components in the shadcn/ui style: Button, Tabs, Popover, Accordion, RadioGroup, Slider, Checkbox, Input, Card and so on. They wrap Radix primitives, take a `className`, use `cva` for variants and know nothing about Kryos. `components.json` points the shadcn CLI at this folder, so `bunx shadcn add <name>` puts new ones there.
+- **`shared/ui/`** holds small, generic components in the shadcn/ui style: Button, Tabs, Popover, Accordion, RadioGroup, Slider, Checkbox, Input, Card and so on. They wrap Radix primitives, take a `className`, use `cva` for variants and know nothing about Kryzag. `components.json` points the shadcn CLI at this folder, so `bunx shadcn add <name>` puts new ones there.
 - **Feature modules** build their components from `shared/ui`. Components receive data and callbacks as props; hooks (`use-*.ts`) own state and talk to the module's `*.api.ts`.
 - **`app/`** is the composition root. It calls the hooks and passes one module's data to another's components, so modules never import each other's UI. The exception already in the domain is presets using the timer's duration rules and types.
 

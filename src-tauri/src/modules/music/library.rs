@@ -72,7 +72,7 @@ mod tests {
     /// A fresh, empty folder under the system temp directory.
     fn temp_folder(name: &str) -> PathBuf {
         let folder =
-            std::env::temp_dir().join(format!("kryos-music-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("kryzag-music-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
         folder

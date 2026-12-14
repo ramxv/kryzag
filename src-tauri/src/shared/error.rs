@@ -84,7 +84,7 @@ mod tests {
 
     #[test]
     fn internal_error_hides_source_details() {
-        let error = AppError::internal("disk I/O failed at /home/user/.local/kryos.db");
+        let error = AppError::internal("disk I/O failed at /home/user/.local/kryzag.db");
 
         let value = serde_json::to_value(&error).unwrap();
 
@@ -94,7 +94,7 @@ mod tests {
         );
         let serialized = value.to_string();
         assert!(!serialized.contains("disk I/O"));
-        assert!(!serialized.contains("kryos.db"));
+        assert!(!serialized.contains("kryzag.db"));
     }
 
     #[test]

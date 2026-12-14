@@ -64,7 +64,7 @@ export function App() {
   const nameInput = useRef<HTMLInputElement>(null);
   // Kept here so the tab survives a session, when the sidebar is not shown.
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("presets");
-  const [libraryCollapsed, toggleLibrary] = useStoredFlag("kryos.sidebarCollapsed");
+  const [libraryCollapsed, toggleLibrary] = useStoredFlag("kryzag.sidebarCollapsed");
 
   const snapshot = timer.reading?.snapshot ?? null;
   // The launch prompt to resume an interrupted session replaces the setup form.

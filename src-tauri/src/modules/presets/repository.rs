@@ -228,8 +228,8 @@ mod tests {
 
     #[test]
     fn suggested_seed_is_idempotent() {
-        let dir = std::env::temp_dir().join(format!("kryos-seed-test-{}", std::process::id()));
-        let path = dir.join("kryos.db");
+        let dir = std::env::temp_dir().join(format!("kryzag-seed-test-{}", std::process::id()));
+        let path = dir.join("kryzag.db");
         let _ = std::fs::remove_dir_all(&dir);
 
         for _ in 0..3 {

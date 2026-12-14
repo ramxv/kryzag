@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 /// File name of the SQLite database.
-const DATABASE_FILE: &str = "kryos.sqlite";
+const DATABASE_FILE: &str = "kryzag.sqlite";
 
 /// Where the database lives. Development builds keep it in the project's
 /// `data/` folder (gitignored) so it's easy to inspect and reset; release

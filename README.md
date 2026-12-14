@@ -1,8 +1,8 @@
-# Kryos
+# Kryzag
 
 ## Description
 
-Kryos is a study app whose main purpose is to track your study time, following the principle of the Pomodoro Technique. However, it doesn't strictly follow the classic 25/5 structure: you set your own time blocks.
+Kryzag is a study app whose main purpose is to track your study time, following the principle of the Pomodoro Technique. However, it doesn't strictly follow the classic 25/5 structure: you set your own time blocks.
 
 Built with [Tauri 2](https://tauri.app), Rust, React and TypeScript.
 
@@ -16,7 +16,7 @@ A minimal, simple, useful and non-distracting study app.
 - **Pause, reset and skip.** Pause or reset the current interval, skip a break, or end the session at any time.
 - **Presets.** Save time blocks you use often, or start from the suggested Classic Pomodoro (25/5). Presets can be edited and deleted.
 - **History.** Save or discard each finished session; past sessions are listed and can be cleared.
-- **Resume.** If Kryos closes mid-session, it offers to continue where you left off.
+- **Resume.** If Kryzag closes mid-session, it offers to continue where you left off.
 - **Focus music.** Play your own music from a local folder. It plays only while you focus, pauses on breaks, and picks up new files automatically.
 - **Themes and fonts.** Helios, Selene, Eos, Igui (with a choice of accent colour) and Gruvbox, or follow the system, plus a choice of bundled fonts.
 - **Zen mode.** Fullscreen with only the clock; press `Z` to toggle.
@@ -47,7 +47,7 @@ cargo fmt --manifest-path src-tauri/Cargo.toml      # format Rust
 
 Everything is stored locally in a SQLite database. Nothing is sent over the network.
 
-In development, the database is `data/kryos.sqlite` in the project folder. It is gitignored; delete it to start fresh.
+In development, the database is `data/kryzag.sqlite` in the project folder. It is gitignored; delete it to start fresh.
 
 ## Project layout
 
