@@ -1,0 +1,134 @@
+/* Selene (dark) is the default; Helios is used when the system prefers light. */
+:root {
+  --background: #11131a;
+  --card: #191c25;
+  --foreground: #e4e7f0;
+  --muted-foreground: #9097a8;
+  --border: #272b37;
+  --border-strong: #454c5f;
+  --accent: #dcbc8c;
+  --accent-foreground: #11131a;
+  --glow: rgb(220 188 140 / 0.14);
+
+  --font-sans: "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Literata Variable", Georgia, serif;
+  --radius: 14px;
+  --content: 72rem;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --background: #f6f1e7;
+    --card: #fffcf5;
+    --foreground: #2b261d;
+    --muted-foreground: #6e6555;
+    --border: #e6ddcb;
+    --border-strong: #c4b89f;
+    --accent: #2b261d;
+    --accent-foreground: #f6f1e7;
+    --glow: rgb(176 140 90 / 0.18);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-serif);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.container {
+  width: min(100% - 2.5rem, var(--content));
+  margin-inline: auto;
+}
+
+.eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  font-weight: 550;
+  font-size: 0.9375rem;
+  text-decoration: none;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    transform 150ms;
+}
+
+.button:hover {
+  border-color: var(--foreground);
+}
+
+.button-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.button-primary:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
