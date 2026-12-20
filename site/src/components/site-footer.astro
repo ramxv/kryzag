@@ -1,0 +1,36 @@
+---
+import BrandLink from "./brand-link.astro";
+---
+
+<footer class="wrap">
+  <BrandLink />
+  <span>No account · Works offline</span>
+  <a class="to-top" href="#start" aria-label="Back to session start">↑</a>
+</footer>
+
+<style>
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 16px 24px;
+    min-height: 75px;
+    padding-left: calc(var(--axis) + var(--gap));
+    border-top: 1px solid var(--rule);
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .to-top {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+  }
+
+  @media (max-width: 560px) {
+    footer {
+      gap: 11px;
+    }
+  }
+</style>

@@ -1,423 +1,105 @@
 ---
-import { Image } from "astro:assets";
+import CountdownTicks from "../components/countdown-ticks.astro";
+import DownloadActions from "../components/download-actions.astro";
+import FocusMarks from "../components/focus-marks.astro";
+import ScrollTrack from "../components/scroll-track.astro";
+import SessionHistory from "../components/session-history.astro";
+import SessionStart from "../components/session-start.astro";
+import SessionText from "../components/session-text.astro";
+import SiteFooter from "../components/site-footer.astro";
+import SiteHeader from "../components/site-header.astro";
+import ThemeStrip from "../components/theme-strip.astro";
+import TimelineEvent from "../components/timeline-event.astro";
+import ZenMode from "../components/zen-mode.astro";
 import BaseLayout from "../layouts/base-layout.astro";
-import TimerPreview from "../components/timer-preview.astro";
-import kryzagIcon from "../assets/kryzag-icon.png";
-
-const repoUrl = "https://github.com/ramxv/kryzag";
-const downloadUrl = `${repoUrl}/releases/latest`;
-
-const features = [
-  {
-    title: "Your own time blocks",
-    text: "Not locked to 25/5. Set any focus and break length. Focus just has to be the longer of the two.",
-  },
-  {
-    title: "Gentle transitions",
-    text: "When focus ends you get a notification and a sound, then ten seconds before the break begins.",
-  },
-  {
-    title: "Presets",
-    text: "Save the blocks you use often, or start from the classic Pomodoro. Edit or delete them any time.",
-  },
-  {
-    title: "History",
-    text: "Save or discard each session when it ends. Past sessions keep the exact blocks you used.",
-  },
-  {
-    title: "Focus music",
-    text: "Play music from a folder on your computer. It plays only while you focus and pauses for breaks.",
-  },
-  {
-    title: "Zen mode",
-    text: "Press Z for fullscreen with nothing but the clock. Press it again to come back.",
-  },
-];
-
-const steps = [
-  { name: "Focus", text: "Work for the length you chose." },
-  { name: "10s countdown", text: "A notification, a sound, then a short pause." },
-  { name: "Break", text: "Rest. Skip it if you'd rather keep going." },
-  { name: "Continue or end", text: "Start another round, or save the session." },
-];
-
-const themes = [
-  { name: "Helios", background: "#f6f1e7", foreground: "#2b261d", primary: "#2b261d" },
-  { name: "Selene", background: "#11131a", foreground: "#e4e7f0", primary: "#e4e7f0" },
-  { name: "Eos", background: "#1b1420", foreground: "#f4e6e1", primary: "#f4a089" },
-  { name: "Igui", background: "#060907", foreground: "#e3eee4", primary: "#b4e35b" },
-  { name: "Gruvbox", background: "#000000", foreground: "#ebdbb2", primary: "#fabd2f" },
-];
 ---
 
 <BaseLayout
-  title="Kryzag — a calm study timer for your desktop"
-  description="Kryzag is a minimal study timer for your desktop. Set your own focus and break blocks, keep a history of your sessions, and study without distractions."
+  title="Kryzag: a desktop study timer"
+  description="Kryzag is a desktop study timer with focus and break lengths you choose yourself."
 >
-  <header class="site-header container">
-    <a class="brand" href="/">
-      <Image src={kryzagIcon} alt="" width={32} height={32} loading="eager" />
-      <span>Kryzag</span>
-    </a>
-    <nav aria-label="Main">
-      <a href="#features">Features</a>
-      <a href="#themes">Themes</a>
-      <a href={repoUrl}>GitHub</a>
-    </nav>
-  </header>
-
-  <main>
-    <section class="hero container">
-      <div class="hero-copy">
-        <p class="eyebrow">Study timer for desktop</p>
-        <h1>Study in time blocks <em>that fit you.</em></h1>
+  <a class="skip-link" href="#start">Skip to the session</a>
+  <SiteHeader />
+  <main class="wrap">
+    <ol aria-label="An example session, from start to saved">
+      <TimelineEvent stamp="00:00" label="Session start" id="start" phase="start">
+        <SessionStart />
+      </TimelineEvent>
+      <TimelineEvent stamp="00:00" label={{ session: "focusLabel" }} id="focus" phase="focus">
+        <h2>Set the pace.</h2>
+        <p class="lede">This session starts with <SessionText name="focusMinutes" /> of focus.</p>
+        <FocusMarks />
+      </TimelineEvent>
+      <TimelineEvent stamp={{ session: "focusEnd" }} label="Focus ends" id="countdown" phase="countdown">
+        <h2>Time’s up.</h2>
         <p class="lede">
-          Kryzag follows the idea of the Pomodoro Technique without its fixed 25/5 rule. Choose your
-          own focus and break lengths, then let the clock fade into the background.
+          A notification and a sound mark the end of focus. A 10-second countdown leads into the
+          break.
         </p>
-        <div class="actions">
-          <a class="button button-primary" href={downloadUrl}>Download for Linux</a>
-          <a class="button" href={repoUrl}>View source</a>
-        </div>
-        <p class="fine-print">RPM and AppImage · No account · Works offline</p>
-      </div>
-      <div class="hero-visual">
-        <div class="glow" aria-hidden="true"></div>
-        <TimerPreview />
-      </div>
-    </section>
-
-    <section id="features" class="section container" aria-labelledby="features-title">
-      <p class="eyebrow">Features</p>
-      <h2 id="features-title">Everything a study session needs. Nothing it doesn't.</h2>
-      <ul class="feature-grid">
-        {
-          features.map((feature) => (
-            <li class="feature">
-              <h3>{feature.title}</h3>
-              <p>{feature.text}</p>
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section class="section container" aria-labelledby="cycle-title">
-      <p class="eyebrow">How a session works</p>
-      <h2 id="cycle-title">One cycle, start to finish.</h2>
-      <ol class="steps">
-        {
-          steps.map((step, index) => (
-            <li class="step">
-              <span class="step-number">{String(index + 1).padStart(2, "0")}</span>
-              <h3>{step.name}</h3>
-              <p>{step.text}</p>
-            </li>
-          ))
-        }
-      </ol>
-      <p class="note">
-        Pause, reset the current interval or end the session whenever you like. If Kryzag closes
-        mid-session, it offers to pick up where you left off.
-      </p>
-    </section>
-
-    <section id="themes" class="section container" aria-labelledby="themes-title">
-      <p class="eyebrow">Themes</p>
-      <h2 id="themes-title">Five themes, one quiet clock.</h2>
-      <ul class="theme-list">
-        {
-          themes.map((theme) => (
-            <li
-              class="theme"
-              style={`--theme-bg: ${theme.background}; --theme-fg: ${theme.foreground}; --theme-primary: ${theme.primary};`}
-            >
-              <span class="theme-time" aria-hidden="true">25:00</span>
-              <span class="theme-bar" aria-hidden="true" />
-              <span class="theme-name">{theme.name}</span>
-            </li>
-          ))
-        }
-      </ul>
-      <p class="note">Or follow your system's light and dark setting. Pick from bundled fonts too.</p>
-    </section>
-
-    <section class="section container privacy" aria-labelledby="privacy-title">
-      <h2 id="privacy-title">Your study time stays on your computer.</h2>
-      <p>
-        Sessions, presets and preferences live in a local database. Kryzag needs no account and sends
-        nothing over the network.
-      </p>
-    </section>
-
-    <section class="section container cta" aria-labelledby="cta-title">
-      <Image src={kryzagIcon} alt="" width={88} height={88} />
-      <h2 id="cta-title">Start your next session.</h2>
-      <div class="actions">
-        <a class="button button-primary" href={downloadUrl}>Download for Linux</a>
-        <a class="button" href={repoUrl}>View source</a>
-      </div>
-    </section>
+        <CountdownTicks />
+      </TimelineEvent>
+      <TimelineEvent stamp={{ session: "breakStart" }} label={{ session: "breakLabel" }} id="break" phase="break">
+        <h2>Take a breath.</h2>
+        <p class="lede">Rest for <SessionText name="breakMinutes" />, or skip the break.</p>
+        <p class="note">Your session data stays on your device.<br />No account. Works offline.</p>
+      </TimelineEvent>
+      <TimelineEvent stamp={{ session: "cycleEnd" }} label="Continue or end" id="finish" phase="finish">
+        <h2>Go again, or call it.</h2>
+        <p class="lede">
+          Start another cycle, or end the session and choose whether to save or discard it.
+        </p>
+        <p class="note">Interrupted? Resume the session later.</p>
+      </TimelineEvent>
+      <TimelineEvent stamp="Saved" label="History" id="history" phase="history">
+        <h2>One row in History.</h2>
+        <p class="lede">Save the session and it joins the ones before it.</p>
+        <SessionHistory />
+      </TimelineEvent>
+      <TimelineEvent stamp="Next" label="New session" id="themes" phase="next">
+        <h2>Change the look.</h2>
+        <p class="lede">Try one of Kryzag’s six themes on this page.</p>
+        <ThemeStrip />
+        <section class="outro" aria-labelledby="outro-title">
+          <h2 id="outro-title">Ready when you are.</h2>
+          <DownloadActions />
+        </section>
+      </TimelineEvent>
+    </ol>
+    <ScrollTrack />
   </main>
-
-  <footer class="site-footer container">
-    <p>Kryzag · Built with Tauri, Rust and React</p>
-    <a href={repoUrl}>GitHub</a>
-  </footer>
+  <SiteFooter />
+  <ZenMode />
 </BaseLayout>
 
 <style>
-  .site-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-block: 1.5rem;
-  }
-
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    font-family: var(--font-serif);
-    font-size: 1.25rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .brand img {
-    border-radius: 8px;
-  }
-
-  nav {
-    display: flex;
-    gap: 1.5rem;
-    font-size: 0.9375rem;
-  }
-
-  nav a {
-    color: var(--muted-foreground);
-    text-decoration: none;
-  }
-
-  nav a:hover {
-    color: var(--foreground);
-  }
-
-  .hero {
-    display: grid;
-    grid-template-columns: 1fr;
-    align-items: center;
-    gap: 3.5rem;
-    padding-block: clamp(3rem, 8vw, 6.5rem);
-  }
-
-  @media (min-width: 60rem) {
-    .hero {
-      grid-template-columns: 1.05fr 1fr;
-    }
-  }
-
-  .hero-copy {
-    display: grid;
-    gap: 1.4rem;
-  }
-
-  h1 {
-    font-size: clamp(2.75rem, 6vw, 4.5rem);
-  }
-
-  h1 em {
-    color: var(--muted-foreground);
-  }
-
-  .lede {
-    max-width: 34rem;
-    font-size: 1.1875rem;
-    color: var(--muted-foreground);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-  }
-
-  .fine-print {
-    font-size: 0.875rem;
-    color: var(--muted-foreground);
-  }
-
-  .hero-visual {
+  main {
     position: relative;
   }
 
-  .glow {
-    position: absolute;
-    inset: -15% -10%;
-    background: radial-gradient(closest-side, var(--glow), transparent);
-    pointer-events: none;
+  .skip-link {
+    position: fixed;
+    z-index: 5;
+    top: 8px;
+    left: 8px;
+    padding: 12px;
+    background: var(--bg);
+    transform: translateY(-150%);
   }
 
-  .hero-visual :global(.window) {
-    position: relative;
+  .skip-link:focus {
+    transform: none;
   }
 
-  .section {
-    display: grid;
-    gap: 1.25rem;
-    padding-block: clamp(3.5rem, 8vw, 6rem);
-    border-top: 1px solid var(--border);
+  .outro {
+    margin-top: 64px;
+    padding: 49px 0 70px;
+    border-top: 1px solid var(--rule);
   }
 
-  h2 {
-    max-width: 38rem;
-    font-size: clamp(1.875rem, 4vw, 2.75rem);
-  }
-
-  h3 {
-    font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: 0;
-  }
-
-  .feature-grid,
-  .steps,
-  .theme-list {
-    list-style: none;
-    margin: 1.5rem 0 0;
-    padding: 0;
-    display: grid;
-    gap: 1rem;
-  }
-
-  .feature-grid {
-    grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
-  }
-
-  .feature {
-    display: grid;
-    gap: 0.5rem;
-    align-content: start;
-    padding: 1.5rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-  }
-
-  .feature p,
-  .step p,
-  .note,
-  .privacy p {
-    color: var(--muted-foreground);
-  }
-
-  .steps {
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    counter-reset: none;
-  }
-
-  .step {
-    display: grid;
-    gap: 0.4rem;
-    align-content: start;
-    padding-top: 1.25rem;
-    border-top: 2px solid var(--border-strong);
-  }
-
-  .step:first-child {
-    border-top-color: var(--accent);
-  }
-
-  .step-number {
-    font-family: var(--font-serif);
-    font-size: 0.9375rem;
-    color: var(--muted-foreground);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .note {
-    max-width: 40rem;
-    font-size: 0.9375rem;
-  }
-
-  .theme-list {
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  }
-
-  .theme {
-    display: grid;
-    gap: 0.75rem;
-    padding: 1.25rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--theme-bg);
-    color: var(--theme-fg);
-  }
-
-  .theme-time {
-    font-family: var(--font-serif);
-    font-size: 2rem;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .theme-bar {
-    height: 3px;
-    width: 45%;
-    border-radius: 999px;
-    background: var(--theme-primary);
-  }
-
-  .theme-name {
-    font-size: 0.875rem;
-    font-weight: 600;
-  }
-
-  .privacy {
-    justify-items: start;
-  }
-
-  .privacy p {
-    max-width: 38rem;
-    font-size: 1.125rem;
-  }
-
-  .cta {
-    justify-items: center;
-    text-align: center;
-  }
-
-  .cta img {
-    border-radius: 20px;
-  }
-
-  .cta h2 {
-    margin-bottom: 0.5rem;
-  }
-
-  .site-footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block: 2rem 3rem;
-    border-top: 1px solid var(--border);
-    font-size: 0.875rem;
-    color: var(--muted-foreground);
-  }
-
-  .site-footer a {
-    text-decoration: none;
-  }
-
-  .site-footer a:hover {
-    color: var(--foreground);
-  }
-
-  @media (max-width: 30rem) {
-    nav a:not(:last-child) {
-      display: none;
+  @media (max-width: 560px) {
+    .outro {
+      margin-top: 37px;
+      padding: 35px 0 45px;
     }
   }
 </style>

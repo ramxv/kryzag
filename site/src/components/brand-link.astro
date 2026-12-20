@@ -1,0 +1,45 @@
+---
+import { Image } from "astro:assets";
+import darkIcon from "../assets/kryzag-icon.png";
+import lightIcon from "../assets/kryzag-icon-light.png";
+
+interface Props {
+  icon?: boolean;
+}
+
+const { icon = false } = Astro.props;
+---
+
+<a class="brand" href="#start">
+  {
+    icon && (
+      <>
+        <Image class="dark" src={darkIcon} alt="" width={32} height={32} densities={[2]} loading="eager" />
+        <Image class="light" src={lightIcon} alt="" width={32} height={32} densities={[2]} loading="eager" />
+      </>
+    )
+  }
+  Kryzag
+</a>
+
+<style>
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    width: max-content;
+    min-height: 44px;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.045em;
+    color: var(--fg);
+  }
+
+  .dark {
+    display: var(--dark-icon);
+  }
+
+  .light {
+    display: var(--light-icon);
+  }
+</style>

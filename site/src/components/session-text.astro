@@ -1,0 +1,12 @@
+---
+// Text that follows the session set on the clock. Rendered with the default one.
+import { defaultSession, describeSession, type SessionText } from "../session";
+
+interface Props {
+  name: SessionText;
+}
+
+const { name } = Astro.props;
+---
+
+<span data-session-text={name}>{describeSession(defaultSession)[name]}</span>

@@ -1,6 +1,6 @@
 # Kryzag landing page
 
-A static [Astro](https://astro.build) site for Kryzag. It ships no client JavaScript.
+A static [Astro](https://astro.build) site for Kryzag. A small script, with no framework, makes the session clock, the timeline and Zen mode interactive; without it the page shows an example session.
 
 ```sh
 bun install

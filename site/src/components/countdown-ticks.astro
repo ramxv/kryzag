@@ -1,0 +1,26 @@
+---
+// Ten ticks, one for each second before the break.
+---
+
+<div aria-hidden="true">{Array.from({ length: 10 }, () => <i />)}</div>
+
+<style>
+  div {
+    display: flex;
+    align-items: end;
+    gap: clamp(10px, 2vw, 25px);
+    margin-top: 31px;
+  }
+
+  i {
+    width: 1px;
+    height: 18px;
+    background: var(--rail);
+  }
+
+  i:first-child,
+  i:last-child {
+    height: 27px;
+    background: var(--muted);
+  }
+</style>

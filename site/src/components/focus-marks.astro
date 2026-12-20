@@ -1,0 +1,142 @@
+---
+import SessionText from "./session-text.astro";
+
+const marks = [
+  {
+    at: "00:00",
+    title: "Set your own blocks",
+    text: "Choose how long to focus and how long to rest. Focus is always longer.",
+    icon: "M4 8h16M4 16h11M9 5v6m3 2v6",
+  },
+  {
+    at: "00:00",
+    title: "Start from a preset",
+    text: "Save the blocks you use often, or start from the classic 25/5.",
+    icon: "M5 5h14v14H5zM5 10h14m-9 0v9",
+  },
+  {
+    session: "musicAt",
+    title: "Play focus music",
+    text: "Play your own music from a local folder. It pauses for breaks.",
+    icon: "M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4",
+  },
+  {
+    session: "zenAt",
+    title: "Switch to Zen mode",
+    text: "Press Z for fullscreen with only the clock.",
+    zen: true,
+    icon: "M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+  },
+] as const;
+---
+
+<ul>
+  {
+    marks.map((mark) => (
+      <li>
+        <span class="stamp">
+          {"session" in mark ? <SessionText name={mark.session} /> : mark.at}
+        </span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+          <path d={mark.icon} />
+        </svg>
+        <div>
+          <h3>{mark.title}</h3>
+          <p>{mark.text}</p>
+          {"zen" in mark && (
+            <button type="button" data-open-zen hidden>
+              Try Zen mode
+            </button>
+          )}
+        </div>
+      </li>
+    ))
+  }
+</ul>
+
+<style>
+  ul {
+    max-width: 720px;
+    margin-top: 34px;
+  }
+
+  li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 65px 26px 1fr;
+    align-items: start;
+    gap: 16px;
+    padding: 25px 0;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* A tick on the session line. */
+  li::before {
+    content: "";
+    position: absolute;
+    top: 35px;
+    left: calc(var(--gap) * -1);
+    width: 12px;
+    height: 1px;
+    background: var(--rail);
+  }
+
+  .stamp,
+  svg,
+  p {
+    color: var(--muted);
+  }
+
+  svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  h3 {
+    font-size: 17px;
+    font-weight: 500;
+  }
+
+  p {
+    margin-top: 3px;
+    font-size: 15px;
+  }
+
+  button {
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 0 15px;
+    border: 1px solid var(--rail);
+    border-radius: 2px;
+    background: none;
+    color: var(--fg);
+    font: 500 14px/1.5 var(--font-sans);
+    cursor: pointer;
+  }
+
+  button:hover {
+    border-color: var(--fg);
+  }
+
+  @media (max-width: 560px) {
+    ul {
+      margin-top: 25px;
+    }
+
+    li {
+      grid-template-columns: 47px 20px 1fr;
+      gap: 8px;
+      padding-block: 17px;
+    }
+
+    li::before {
+      top: 28px;
+      width: 8px;
+    }
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+</style>

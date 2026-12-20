@@ -1,0 +1,241 @@
+---
+// A one-hour dial: focus, then a break. With JavaScript, dragging either handle
+// changes the session and the rest of the page follows.
+import SessionText from "./session-text.astro";
+import { defaultSession, dialMinutes } from "../session";
+
+const ticks = Array.from({ length: 60 }, (_, minute) => minute);
+const { focus, rest } = defaultSession;
+---
+
+<figure
+  id="session-clock"
+  style={`--focus: ${focus}; --rest-minutes: ${rest}`}
+  aria-label="Session clock"
+>
+  <div class="top">
+    <span class="title">Session clock</span>
+    <span class="hint" hidden>Drag the dots to set yours</span>
+    <SessionText name="ratio" />
+  </div>
+  <div class="dial">
+    <svg viewBox="0 0 360 360" fill="none" aria-hidden="true">
+      <circle cx="180" cy="180" r="158" class="base"></circle>
+      <circle cx="180" cy="180" r="158" pathLength={dialMinutes} class="arc rest"></circle>
+      <circle cx="180" cy="180" r="158" pathLength={dialMinutes} class="arc focus"></circle>
+      {
+        ticks.map((minute) => (
+          <line
+            x1="180"
+            x2="180"
+            y1={minute % 5 === 0 ? 33 : 37}
+            y2="43"
+            class:list={["tick", { major: minute % 5 === 0 }]}
+            transform={`rotate(${minute * 6} 180 180)`}
+          />
+        ))
+      }
+      <g class="handle rest-handle">
+        <circle cx="180" cy="22" r="30" class="target"></circle>
+        <circle cx="180" cy="22" r="7" class="dot"></circle>
+      </g>
+      <g class="handle focus-handle">
+        <circle cx="180" cy="22" r="30" class="target"></circle>
+        <circle cx="180" cy="22" r="8" class="dot"></circle>
+      </g>
+    </svg>
+    <div class="reading">
+      <span>Focus</span>
+      <strong><SessionText name="focusClock" /></strong>
+      <SessionText name="cycle" />
+    </div>
+  </div>
+  <!-- The same two values for keyboards and screen readers. -->
+  <div class="sr-only" data-sliders hidden>
+    <label>
+      Focus length
+      <input type="range" name="focus" min="2" max={dialMinutes - 1} value={focus} autocomplete="off" />
+    </label>
+    <label>
+      Break length
+      <input type="range" name="rest" min="1" max={rest} value={rest} autocomplete="off" />
+    </label>
+  </div>
+  <figcaption>
+    <span class="key"><SessionText name="focusKey" /></span>
+    <span class="key key-rest"><SessionText name="breakKey" /></span>
+  </figcaption>
+</figure>
+
+<script>
+  import { startSessionClock } from "../scripts/session-clock";
+
+  startSessionClock();
+</script>
+
+<style>
+  figure {
+    position: relative;
+    justify-self: end;
+    width: 100%;
+    min-width: 0;
+    max-width: 440px;
+    padding: 17px 20px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    background: var(--panel);
+  }
+
+  .top,
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 8px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  figcaption {
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .key {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .key::before {
+    content: "";
+    width: 14px;
+    height: 3px;
+    background: var(--active);
+  }
+
+  .key-rest::before {
+    height: 1px;
+    background: var(--muted);
+  }
+
+  .dial {
+    position: relative;
+    max-width: 360px;
+    margin: 0 auto;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+  }
+
+  .base,
+  .tick {
+    stroke: var(--rule);
+  }
+
+  .tick {
+    stroke: var(--rest);
+  }
+
+  .major {
+    stroke: var(--rail);
+  }
+
+  /* Minutes are lengths along the circle, and 6 degrees each around it. */
+  .arc,
+  .handle {
+    transform-origin: 180px 180px;
+  }
+
+  .arc.focus {
+    stroke: var(--active);
+    stroke-width: 3px;
+    stroke-dasharray: var(--focus) 60;
+    transform: rotate(-90deg);
+  }
+
+  .arc.rest {
+    stroke: var(--muted);
+    stroke-width: 1.35px;
+    stroke-dasharray: var(--rest-minutes) 60;
+    transform: rotate(calc(var(--focus) * 6deg - 90deg));
+  }
+
+  .focus-handle {
+    transform: rotate(calc(var(--focus) * 6deg));
+  }
+
+  .rest-handle {
+    transform: rotate(calc((var(--focus) + var(--rest-minutes)) * 6deg));
+  }
+
+  .dot {
+    fill: var(--active);
+    stroke: var(--panel);
+    stroke-width: 3px;
+  }
+
+  .rest-handle .dot {
+    fill: var(--panel);
+    stroke: var(--muted);
+    stroke-width: 2px;
+  }
+
+  figure:global(.interactive) .handle {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  figure:global(.dragging),
+  figure:global(.dragging) .handle {
+    cursor: grabbing;
+    user-select: none;
+  }
+
+  figure:has([name="focus"]:focus-visible) .focus-handle .dot,
+  figure:has([name="rest"]:focus-visible) .rest-handle .dot {
+    stroke: var(--fg);
+    stroke-width: 4px;
+  }
+
+  .reading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  strong {
+    font-size: clamp(39px, 5.35vw, 81px);
+    font-weight: 300;
+    line-height: 1.13;
+    letter-spacing: -0.065em;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+
+  @media (max-width: 1020px) {
+    figure {
+      padding-inline: 13px;
+    }
+  }
+
+  @media (max-width: 700px) {
+    figure {
+      justify-self: start;
+    }
+
+    strong {
+      font-size: clamp(50px, 10vw, 81px);
+    }
+  }
+</style>

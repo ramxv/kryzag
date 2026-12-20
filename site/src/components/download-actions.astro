@@ -1,0 +1,82 @@
+---
+import { downloadUrl, repoUrl } from "../links";
+
+interface Props {
+  source?: boolean;
+}
+
+const { source = false } = Astro.props;
+---
+
+<div class="actions">
+  <a class="button" href={downloadUrl}>
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M10 3v9m-4-4 4 4 4-4M4 13v4h12v-4"></path>
+    </svg>
+    Download for Linux
+  </a>
+  {
+    source && (
+      <a class="source" href={repoUrl}>
+        View source <span aria-hidden="true">↗</span>
+      </a>
+    )
+  }
+</div>
+<p>RPM and AppImage</p>
+
+<style>
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px 22px;
+    margin-top: 28px;
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 49px;
+    padding: 10px 15px;
+    border-radius: 2px;
+    background: var(--active);
+    color: var(--on-active);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .button:hover {
+    background: color-mix(in oklab, var(--active) 88%, var(--fg));
+    text-decoration: none;
+  }
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .source {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  p {
+    margin-top: 9px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 560px) {
+    .actions {
+      margin-top: 20px;
+    }
+  }
+</style>

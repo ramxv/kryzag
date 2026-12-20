@@ -1,0 +1,120 @@
+---
+// Picking a theme recolours the page with CSS alone; see themes.ts.
+import { themeCss, themes } from "../themes";
+---
+
+<style is:inline is:global set:html={themeCss}></style>
+
+<fieldset>
+  <legend class="sr-only">Try a theme on this page</legend>
+  <label class="original">
+    <input type="radio" name="theme" value="" checked autocomplete="off" />
+    <span class="swatch" aria-hidden="true">25:00</span>
+    Original
+  </label>
+  {
+    themes.map(({ id, name, background, foreground, primary }) => (
+      <label>
+        <input type="radio" name="theme" value={id} autocomplete="off" />
+        <span
+          class="swatch"
+          style={`background: ${background}; color: ${foreground}; --primary: ${primary}`}
+          aria-hidden="true"
+        >
+          25:00
+        </span>
+        {name}
+      </label>
+    ))
+  }
+</fieldset>
+
+<script>
+  // The header's light and dark buttons belong to the original colours, so
+  // picking one also leaves the theme being tried.
+  const original = document.querySelector<HTMLInputElement>('[name="theme"][value=""]');
+  for (const palette of document.querySelectorAll('[name="palette"]')) {
+    palette.addEventListener("click", () => {
+      if (original) original.checked = true;
+    });
+  }
+</script>
+
+<style>
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 14px;
+    min-width: 0;
+    margin: 30px 0 0;
+    padding: 0;
+    border: 0;
+    font-size: 14px;
+  }
+
+  label {
+    position: relative;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  label:hover,
+  label:has(:checked) {
+    color: var(--fg);
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .swatch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    aspect-ratio: 1.5;
+    margin-bottom: 8px;
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    font-size: clamp(15px, 1.8vw, 25px);
+    letter-spacing: -0.05em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .swatch::after {
+    content: "";
+    width: 38%;
+    height: 2px;
+    background: var(--primary);
+  }
+
+  .original .swatch {
+    --primary: light-dark(#7a5230, #c9a07a);
+    background: light-dark(#e9dfd3, #0c0c0c);
+    color: light-dark(#1a1612, #ece2d6);
+  }
+
+  label:has(:checked) .swatch {
+    outline: 2px solid var(--fg);
+    outline-offset: 2px;
+  }
+
+  label:has(:focus-visible) .swatch {
+    outline: 3px solid var(--fg);
+    outline-offset: 5px;
+  }
+
+  @media (max-width: 700px) {
+    fieldset {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px 10px;
+    }
+  }
+</style>

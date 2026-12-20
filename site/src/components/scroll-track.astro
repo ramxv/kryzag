@@ -1,0 +1,71 @@
+---
+// Decorative playhead that travels the session line as the page scrolls. It
+// rests at the start when scroll-driven animations are unavailable.
+---
+
+<div class="track" aria-hidden="true">
+  <span class="progress"></span>
+  <span class="playhead"></span>
+</div>
+
+<style>
+  .track {
+    position: absolute;
+    inset: calc(var(--hero-top) + 11px) auto 0 var(--axis);
+    pointer-events: none;
+  }
+
+  .progress,
+  .playhead {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    background: var(--active);
+  }
+
+  .progress {
+    width: 1px;
+    height: 0;
+  }
+
+  .playhead {
+    z-index: 2;
+    width: 11px;
+    height: 11px;
+    margin-top: -5.5px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 4px var(--bg);
+  }
+
+  @supports (animation-timeline: scroll(root block)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .progress,
+      .playhead {
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: scroll(root block);
+      }
+
+      .progress {
+        animation-name: fill-line;
+      }
+
+      .playhead {
+        animation-name: travel-line;
+      }
+    }
+  }
+
+  @keyframes fill-line {
+    to {
+      height: 100%;
+    }
+  }
+
+  @keyframes travel-line {
+    to {
+      top: 100%;
+    }
+  }
+</style>

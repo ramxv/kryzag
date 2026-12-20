@@ -1,0 +1,98 @@
+---
+import DownloadActions from "./download-actions.astro";
+import SessionClock from "./session-clock.astro";
+---
+
+<div class="hero">
+  <div>
+    <p class="intro">Desktop study timer</p>
+    <h1>Make time<br />to <em>focus.</em></h1>
+    <p class="lede">
+      Kryzag is a desktop study timer with focus and break lengths you choose yourself.
+    </p>
+    <DownloadActions source />
+  </div>
+  <SessionClock />
+</div>
+<a class="cue" href="#focus"><span aria-hidden="true">↓</span> Follow a session</a>
+
+<style>
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: center;
+    gap: clamp(24px, 5vw, 84px);
+    min-height: 425px;
+  }
+
+  .intro {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .intro::before {
+    content: "";
+    width: 15px;
+    height: 1px;
+    background: var(--rail);
+  }
+
+  h1 {
+    margin: 22px 0 25px;
+    font-size: clamp(54px, 7.35vw, 116px);
+  }
+
+  em {
+    font-style: normal;
+    color: var(--muted);
+  }
+
+  .lede {
+    max-width: 34ch;
+  }
+
+  .cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-top: 30px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .cue span {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--rule);
+    border-radius: 50%;
+  }
+
+  @media (max-width: 700px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 35px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hero {
+      gap: 28px;
+      min-height: 0;
+    }
+
+    h1 {
+      margin: 15px 0 16px;
+      font-size: clamp(54px, 13vw, 72px);
+    }
+
+    .cue {
+      margin-top: 16px;
+    }
+  }
+</style>

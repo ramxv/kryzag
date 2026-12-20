@@ -1,0 +1,161 @@
+---
+import SessionText from "./session-text.astro";
+import type { SessionText as SessionTextName } from "../session";
+
+// One event on the session line: its timestamp, its stretch of line and content.
+interface Props {
+  /** Fixed text, or the name of a session text to follow. */
+  stamp: string | { session: SessionTextName };
+  label: string | { session: SessionTextName };
+  id: string;
+  phase: "start" | "focus" | "countdown" | "break" | "finish" | "history" | "next";
+}
+
+const { stamp, label, id, phase } = Astro.props;
+---
+
+<li id={id} class:list={["event", phase]}>
+  <div class="meta">
+    <span class="stamp">
+      {typeof stamp === "string" ? stamp : <SessionText name={stamp.session} />}
+    </span>
+    <span class="label">
+      {typeof label === "string" ? label : <SessionText name={label.session} />}
+    </span>
+  </div>
+  <span class="rail" aria-hidden="true"></span>
+  <span class="node" aria-hidden="true"></span>
+  <div class="body"><slot /></div>
+</li>
+
+<style>
+  .event {
+    --top: 72px;
+    --stroke: 1px;
+    --line: var(--rest);
+    position: relative;
+    padding: var(--top) 0 76px calc(var(--axis) + var(--gap));
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 12px;
+  }
+
+  .body {
+    min-width: 0;
+  }
+
+  .meta {
+    position: absolute;
+    top: var(--top);
+    left: 0;
+    width: calc(var(--axis) - 22px);
+    text-align: right;
+  }
+
+  .label {
+    display: block;
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--axis);
+    width: var(--stroke);
+    background: var(--line);
+    transform: translateX(-50%);
+  }
+
+  .node {
+    position: absolute;
+    z-index: 1;
+    top: calc(var(--top) + 11px);
+    left: var(--axis);
+    width: 9px;
+    height: 9px;
+    border: 1px solid var(--rail);
+    border-radius: 50%;
+    background: var(--bg);
+    transform: translate(-50%, -50%);
+  }
+
+  .start,
+  .focus,
+  .break {
+    border-top: 0;
+  }
+
+  .start {
+    --top: var(--hero-top);
+    --line: var(--active);
+    padding-bottom: 30px;
+  }
+
+  .start .rail {
+    top: calc(var(--top) + 11px);
+  }
+
+  .start .node {
+    border-color: var(--active);
+    background: var(--active);
+  }
+
+  /* Focus is the thick, bright stretch; everything after it is thin and dim. */
+  .focus {
+    --stroke: 3px;
+    --line: var(--active);
+    padding-bottom: 104px;
+  }
+
+  .countdown {
+    padding-bottom: 54px;
+  }
+
+  .break {
+    --top: 47px;
+    padding-bottom: 45px;
+  }
+
+  .break :global(h2) {
+    color: var(--muted);
+  }
+
+  .history {
+    view-timeline: --history block;
+  }
+
+  .next {
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 560px) {
+    .event {
+      --top: 43px;
+      padding-bottom: 53px;
+    }
+
+    .start {
+      --top: var(--hero-top);
+    }
+
+    .next {
+      padding-bottom: 0;
+    }
+
+    .meta {
+      position: static;
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      width: auto;
+      margin-bottom: 17px;
+      text-align: left;
+    }
+
+    .label {
+      margin: 0;
+    }
+  }
+</style>
