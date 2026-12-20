@@ -34,28 +34,34 @@ The examples use `0.2.0`. For the first release, `0.1.0`, the version is already
 
 1. Set `version` in `src-tauri/Cargo.toml`.
 2. In `CHANGELOG.md`, move the `Unreleased` entries under a new `## [0.2.0] - YYYY-MM-DD` heading.
-3. Run the checks. `cargo test` also updates `Cargo.lock`.
+3. Update `Cargo.lock` and check the release notes. The script fails if the tag, the version and the changelog don't agree.
 
    ```sh
-   cargo test --manifest-path src-tauri/Cargo.toml
-   bun run build
+   cargo check --manifest-path src-tauri/Cargo.toml
+   scripts/release-notes.sh v0.2.0
    ```
 
-4. Build the RPM and AppImage, then install one and try it. The files are in `src-tauri/target/release/bundle/`.
+4. Commit on a branch, open a pull request, and merge it once the checks pass.
 
    ```sh
-   bun run tauri build
-   ```
-
-5. Commit and tag. The tag is the version with a `v` in front.
-
-   ```sh
+   git switch -c release-0.2.0
    git add src-tauri/Cargo.toml src-tauri/Cargo.lock CHANGELOG.md
    git commit -m "chore(release): 0.2.0"
-   git tag -a v0.2.0 -m "Kryzag 0.2.0"
-   git push origin main v0.2.0
    ```
 
-6. On GitHub, create a release from the tag. Paste that version's changelog entries and attach the `.rpm` and `.AppImage`. Mark test builds as pre-releases, so the site's download button keeps pointing to the latest stable version.
+5. Tag the merged commit. The tag is the version with a `v` in front.
+
+   ```sh
+   git switch main && git pull
+   git tag -a v0.2.0 -m "Kryzag 0.2.0"
+   git push origin v0.2.0
+   ```
+
+6. The `Release` workflow runs all the checks, builds the RPM and AppImage, and creates a **draft** GitHub Release with both files and that version's changelog entries. Download one, install it and try it.
+7. Publish the draft on GitHub. That is the deployment: the site's download button points to the latest published release.
+
+For a test build, tag a pre-release version such as `v0.2.0-beta.1`. Skip step 2: its notes come from `Unreleased`, and it has only an AppImage, because RPM versions can't contain a `-`. The release is marked as a pre-release, so the download button keeps pointing to the latest stable version.
+
+If the workflow fails before you publish, re-run it from the Actions tab. If the code needs a fix, release the next PATCH or beta.
 
 Never move or reuse a tag after pushing it. If a release is broken, fix it and release the next PATCH.

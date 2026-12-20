@@ -38,8 +38,11 @@ bun run tauri build  # build an installable bundle
 Checks:
 
 ```sh
+bun run lint                                        # lint the frontend
+bun run test                                        # frontend tests
 bun run build                                       # type check and build the frontend
 cargo test --manifest-path src-tauri/Cargo.toml     # Rust tests
+cargo clippy --manifest-path src-tauri/Cargo.toml   # lint Rust
 cargo fmt --manifest-path src-tauri/Cargo.toml      # format Rust
 ```
 

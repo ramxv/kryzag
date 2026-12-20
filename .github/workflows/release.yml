@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Check the version and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/release-notes.sh "$GITHUB_REF_NAME"
+
+  checks:
+    name: Checks
+    needs: prepare
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Build and draft the release
+    needs: checks
+    # The oldest supported Ubuntu, so the AppImage also runs on older systems.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - name: Install system libraries
+        run: .github/install-linux-deps.sh
+      - run: bun install --frozen-lockfile
+        env:
+          HUSKY: 0
+      - name: Build the RPM and AppImage
+        # RPM versions can't contain the "-" of a pre-release such as 0.2.0-beta.1.
+        run: |
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            bun run tauri build --bundles appimage
+          else
+            bun run tauri build --bundles rpm,appimage
+          fi
+      - name: Create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          options=(--draft --verify-tag --title "Kryzag ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md")
+          files=(src-tauri/target/release/bundle/appimage/*.AppImage)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            options+=(--prerelease)
+          else
+            files+=(src-tauri/target/release/bundle/rpm/*.rpm)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${options[@]}" "${files[@]}"

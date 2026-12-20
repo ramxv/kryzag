@@ -1,0 +1,6 @@
+# The same Rust version locally and in CI, so a new Clippy release can't
+# suddenly fail the checks. Update it on purpose.
+[toolchain]
+channel = "1.98.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

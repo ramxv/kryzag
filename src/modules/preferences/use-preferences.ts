@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 // Bundled fonts (variable weight), so they work offline and match on every OS.
 import "@fontsource-variable/atkinson-hyperlegible-next/wght.css";
 import "@fontsource-variable/inter/wght.css";
@@ -36,11 +36,13 @@ export function usePreferences(onError: (message: string) => void): PreferencesC
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   // The latest value for callbacks, so a failed save can restore what was there.
   const latest = useRef(DEFAULTS);
-  latest.current = preferences ?? DEFAULTS;
+  useLayoutEffect(() => {
+    latest.current = preferences ?? DEFAULTS;
+  }, [preferences]);
 
   useEffect(() => {
     let active = true;
-    getPreferences()
+    void getPreferences()
       .catch(() => DEFAULTS)
       .then((loaded) => {
         if (active) {
