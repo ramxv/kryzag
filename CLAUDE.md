@@ -13,6 +13,7 @@ Kryzag is a working study timer with configurable focus/break intervals: a Tauri
 - `bun run tauri dev`: run the desktop app (it starts Vite on port 1420 through `beforeDevCommand`)
 - `bun run build`: `tsc` type check + Vite build
 - `bun run lint`: ESLint on `src/`
+- `bun run test`: frontend unit tests (`bun test`) for the pure `*.view.ts` helpers
 - `cargo test --manifest-path src-tauri/Cargo.toml`: Rust tests
 - `cargo test --manifest-path src-tauri/Cargo.toml <test_name_substring>`: run a single Rust test
 - `cargo fmt --manifest-path src-tauri/Cargo.toml`: format Rust

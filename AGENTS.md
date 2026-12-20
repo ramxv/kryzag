@@ -25,6 +25,7 @@ Use Bun for frontend dependencies and scripts, matching `bun.lock` and Tauri's l
 - `bun run tauri dev`: launch the desktop app with the development server.
 - `bun run build`: run TypeScript checks and build frontend assets.
 - `bun run lint`: run ESLint on `src/`.
+- `bun run test`: run the frontend unit tests.
 - `bun run preview`: preview the built frontend.
 - `bun run tauri build`: build and bundle the desktop application.
 - `cargo test --manifest-path src-tauri/Cargo.toml`: run Rust tests.
@@ -35,7 +36,7 @@ Follow existing TypeScript conventions: two-space indentation, double quotes, se
 
 ## Testing Guidelines
 
-No frontend test runner, existing test suite, or coverage threshold is configured. Run `bun run build` for frontend changes and manually verify affected flows in `bun run tauri dev`, especially frontend-to-Rust calls. Add Rust unit tests in adjacent `#[cfg(test)]` modules with descriptive snake_case names; place integration tests in `src-tauri/tests/` when needed.
+No coverage threshold is configured. Frontend unit tests use `bun test` and sit next to the pure helpers they cover (`*.view.test.ts`); components have no tests. Run `bun run lint`, `bun run test` and `bun run build` for frontend changes and manually verify affected flows in `bun run tauri dev`, especially frontend-to-Rust calls. Add Rust unit tests in adjacent `#[cfg(test)]` modules with descriptive snake_case names; place integration tests in `src-tauri/tests/` when needed.
 
 ## Versioning
 

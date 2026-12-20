@@ -39,6 +39,7 @@ Checks:
 
 ```sh
 bun run lint                                        # lint the frontend
+bun run test                                        # frontend tests
 bun run build                                       # type check and build the frontend
 cargo test --manifest-path src-tauri/Cargo.toml     # Rust tests
 cargo fmt --manifest-path src-tauri/Cargo.toml      # format Rust
