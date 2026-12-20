@@ -506,10 +506,10 @@ impl Timer {
 
     /// Adds the running stretch, if any, to the active interval's elapsed time.
     fn stop_clock(&mut self, at: Instant) {
-        if let Some(active) = &mut self.active {
-            if let Some(since) = active.running_since.take() {
-                active.elapsed += at.saturating_duration_since(since);
-            }
+        if let Some(active) = &mut self.active
+            && let Some(since) = active.running_since.take()
+        {
+            active.elapsed += at.saturating_duration_since(since);
         }
     }
 
