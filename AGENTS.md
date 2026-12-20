@@ -24,13 +24,14 @@ Use Bun for frontend dependencies and scripts, matching `bun.lock` and Tauri's l
 - `bun run dev`: start the frontend development server on port 1420.
 - `bun run tauri dev`: launch the desktop app with the development server.
 - `bun run build`: run TypeScript checks and build frontend assets.
+- `bun run lint`: run ESLint on `src/`.
 - `bun run preview`: preview the built frontend.
 - `bun run tauri build`: build and bundle the desktop application.
 - `cargo test --manifest-path src-tauri/Cargo.toml`: run Rust tests.
 
 ## Coding Style & Naming Conventions
 
-Follow existing TypeScript conventions: two-space indentation, double quotes, semicolons, and camelCase variables and functions. Name files in kebab-case (`run-view.tsx`, `use-timer.ts`) and components in PascalCase. Keep components presentational, put state and effects in `use-*.ts` hooks, and put pure helpers in `*.view.ts`. Style with Tailwind classes and the theme tokens, and use Phosphor icons from `@phosphor-icons/react`. Preserve strict typing. Use snake_case for Rust functions and variables, and format Rust changes with `cargo fmt --manifest-path src-tauri/Cargo.toml`. No dedicated JavaScript formatter or linter is configured. Register new Rust commands in `generate_handler!` and keep frontend invocation names consistent.
+Follow existing TypeScript conventions: two-space indentation, double quotes, semicolons, and camelCase variables and functions. Name files in kebab-case (`run-view.tsx`, `use-timer.ts`) and components in PascalCase. Keep components presentational, put state and effects in `use-*.ts` hooks, and put pure helpers in `*.view.ts`. Style with Tailwind classes and the theme tokens, and use Phosphor icons from `@phosphor-icons/react`. Preserve strict typing. Use snake_case for Rust functions and variables, and format Rust changes with `cargo fmt --manifest-path src-tauri/Cargo.toml`. ESLint checks the frontend (`eslint.config.js`); no JavaScript formatter is configured. Register new Rust commands in `generate_handler!` and keep frontend invocation names consistent.
 
 ## Testing Guidelines
 

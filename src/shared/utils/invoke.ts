@@ -12,6 +12,8 @@ export async function invokeCommand<T>(
   try {
     return await invoke<T>(command, args);
   } catch (error: unknown) {
+    // AppError is a plain { code, message } object, the shape Rust sends.
+    // eslint-disable-next-line @typescript-eslint/only-throw-error
     throw toAppError(error);
   }
 }
