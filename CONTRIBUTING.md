@@ -81,4 +81,24 @@ bunx commitlint --from origin/main
 
 ## Pull requests
 
+`main` is protected: every change goes through a pull request, and these checks must pass before merging. Merge with a merge commit or a rebase, so the checked commit messages are kept.
+
+| Check | Runs |
+| --- | --- |
+| `commitlint` | Commit messages |
+| `Frontend` | ESLint, frontend tests, type check and build |
+| `Rust` | `cargo fmt`, Clippy, tests and a build of the app |
+| `Site` | `astro check` and the site build |
+
+To run the app's checks yourself:
+
+```sh
+bun run lint && bun run test && bun run build
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+```
+
+The protection rules are in `.github/ruleset.json`. GitHub doesn't read that file: after changing it, apply it with `gh api` (see the [rulesets API](https://docs.github.com/en/rest/repos/rules)).
+
 Describe the behavior change, link related issues, say what you checked, and include screenshots for visible UI changes. Add user-visible changes to `CHANGELOG.md` under `Unreleased`.
