@@ -52,9 +52,16 @@ mod tests {
         let added = folder.join("album/new.mp3");
         fs::write(&added, b"").unwrap();
 
-        // Waits for the settled batch (about 1.5 s), not a fixed sleep.
-        let paths = receiver.recv_timeout(Duration::from_secs(10)).unwrap();
-        assert!(paths.contains(&added), "{paths:?}");
+        // Waits for the settled batch (about 1.5 s), not a fixed sleep. The
+        // folder itself can arrive in an earlier batch, so read until the file does.
+        loop {
+            let paths = receiver
+                .recv_timeout(Duration::from_secs(10))
+                .expect("the new file should be reported");
+            if paths.contains(&added) {
+                break;
+            }
+        }
         fs::remove_dir_all(&folder).unwrap();
     }
 }
