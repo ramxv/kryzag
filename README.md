@@ -54,3 +54,4 @@ In development, the database is `data/kryzag.sqlite` in the project folder. It i
 - `src/` — the frontend, one folder per feature in `src/modules/`
 - `src-tauri/` — the Rust backend: feature modules in `src/modules/`, and adapters (database, audio, notifications, folder watching) in `src/infrastructure/`
 - `docs/` — the domain rules (`domain.md`) and architecture (`architecture.md`)
+- `CONTRIBUTING.md` — commit and pull request conventions

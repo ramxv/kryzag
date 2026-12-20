@@ -38,4 +38,4 @@ No frontend test runner, existing test suite, or coverage threshold is configure
 
 ## Commit & Pull Request Guidelines
 
-Git history is unavailable in this checkout, so no existing commit convention can be verified. Use concise, imperative subjects such as `Add input validation to greeting command`. Keep changes focused. Pull requests should describe behavior changes, link relevant issues, record validation performed, and include screenshots for visible UI changes.
+Use Conventional Commits with the types, scopes and breaking change format in `CONTRIBUTING.md`, such as `feat(timer): end a session at any time`. commitlint enforces them in a Git hook and in CI; don't bypass the hook with `--no-verify`. Keep changes focused. Pull requests should describe behavior changes, link relevant issues, record validation performed, and include screenshots for visible UI changes.
