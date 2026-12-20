@@ -36,6 +36,10 @@ Follow existing TypeScript conventions: two-space indentation, double quotes, se
 
 No frontend test runner, existing test suite, or coverage threshold is configured. Run `bun run build` for frontend changes and manually verify affected flows in `bun run tauri dev`, especially frontend-to-Rust calls. Add Rust unit tests in adjacent `#[cfg(test)]` modules with descriptive snake_case names; place integration tests in `src-tauri/tests/` when needed.
 
+## Versioning
+
+The app version lives only in `src-tauri/Cargo.toml`; don't add one to `package.json` or `tauri.conf.json`. Add user-visible changes to `CHANGELOG.md` under `Unreleased`. Bump the version only when releasing, following `docs/releasing.md`.
+
 ## Commit & Pull Request Guidelines
 
 Use Conventional Commits with the types, scopes and breaking change format in `CONTRIBUTING.md`, such as `feat(timer): end a session at any time`. commitlint enforces them in a Git hook and in CI; don't bypass the hook with `--no-verify`. Keep changes focused. Pull requests should describe behavior changes, link relevant issues, record validation performed, and include screenshots for visible UI changes.
